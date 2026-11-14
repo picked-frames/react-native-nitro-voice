@@ -18,7 +18,8 @@ import com.facebook.proguard.annotations.DoNotStrip
 enum class TTSModelType(@DoNotStrip @Keep val value: Int) {
   VITS(0),
   KOKORO(1),
-  MATCHA(2);
+  KITTEN(2),
+  MATCHA(3);
 
   companion object
 }

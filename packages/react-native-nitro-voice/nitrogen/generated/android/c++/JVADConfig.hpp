@@ -10,6 +10,10 @@
 #include <fbjni/fbjni.h>
 #include "VADConfig.hpp"
 
+#include "ExecutionProvider.hpp"
+#include "JExecutionProvider.hpp"
+#include "JVADModel.hpp"
+#include "VADModel.hpp"
 #include <optional>
 #include <string>
 
@@ -34,17 +38,29 @@ namespace margelo::nitro::nitrovoice {
       static const auto clazz = javaClassStatic();
       static const auto fieldModelPath = clazz->getField<jni::JString>("modelPath");
       jni::local_ref<jni::JString> modelPath = this->getFieldValue(fieldModelPath);
+      static const auto fieldModel = clazz->getField<JVADModel>("model");
+      jni::local_ref<JVADModel> model = this->getFieldValue(fieldModel);
       static const auto fieldThreshold = clazz->getField<jni::JDouble>("threshold");
       jni::local_ref<jni::JDouble> threshold = this->getFieldValue(fieldThreshold);
       static const auto fieldMinSilenceDuration = clazz->getField<jni::JDouble>("minSilenceDuration");
       jni::local_ref<jni::JDouble> minSilenceDuration = this->getFieldValue(fieldMinSilenceDuration);
       static const auto fieldMinSpeechDuration = clazz->getField<jni::JDouble>("minSpeechDuration");
       jni::local_ref<jni::JDouble> minSpeechDuration = this->getFieldValue(fieldMinSpeechDuration);
+      static const auto fieldMaxSpeechDuration = clazz->getField<jni::JDouble>("maxSpeechDuration");
+      jni::local_ref<jni::JDouble> maxSpeechDuration = this->getFieldValue(fieldMaxSpeechDuration);
+      static const auto fieldProvider = clazz->getField<JExecutionProvider>("provider");
+      jni::local_ref<JExecutionProvider> provider = this->getFieldValue(fieldProvider);
+      static const auto fieldNumThreads = clazz->getField<jni::JDouble>("numThreads");
+      jni::local_ref<jni::JDouble> numThreads = this->getFieldValue(fieldNumThreads);
       return VADConfig(
         modelPath->toStdString(),
+        model != nullptr ? std::make_optional(model->toCpp()) : std::nullopt,
         threshold != nullptr ? std::make_optional(threshold->value()) : std::nullopt,
         minSilenceDuration != nullptr ? std::make_optional(minSilenceDuration->value()) : std::nullopt,
-        minSpeechDuration != nullptr ? std::make_optional(minSpeechDuration->value()) : std::nullopt
+        minSpeechDuration != nullptr ? std::make_optional(minSpeechDuration->value()) : std::nullopt,
+        maxSpeechDuration != nullptr ? std::make_optional(maxSpeechDuration->value()) : std::nullopt,
+        provider != nullptr ? std::make_optional(provider->toCpp()) : std::nullopt,
+        numThreads != nullptr ? std::make_optional(numThreads->value()) : std::nullopt
       );
     }
 
@@ -54,15 +70,19 @@ namespace margelo::nitro::nitrovoice {
      */
     [[maybe_unused]]
     static jni::local_ref<JVADConfig::javaobject> fromCpp(const VADConfig& value) {
-      using JSignature = JVADConfig(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>);
+      using JSignature = JVADConfig(jni::alias_ref<jni::JString>, jni::alias_ref<JVADModel>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<JExecutionProvider>, jni::alias_ref<jni::JDouble>);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
         clazz,
         jni::make_jstring(value.modelPath),
+        value.model.has_value() ? JVADModel::fromCpp(value.model.value()) : nullptr,
         value.threshold.has_value() ? jni::JDouble::valueOf(value.threshold.value()) : nullptr,
         value.minSilenceDuration.has_value() ? jni::JDouble::valueOf(value.minSilenceDuration.value()) : nullptr,
-        value.minSpeechDuration.has_value() ? jni::JDouble::valueOf(value.minSpeechDuration.value()) : nullptr
+        value.minSpeechDuration.has_value() ? jni::JDouble::valueOf(value.minSpeechDuration.value()) : nullptr,
+        value.maxSpeechDuration.has_value() ? jni::JDouble::valueOf(value.maxSpeechDuration.value()) : nullptr,
+        value.provider.has_value() ? JExecutionProvider::fromCpp(value.provider.value()) : nullptr,
+        value.numThreads.has_value() ? jni::JDouble::valueOf(value.numThreads.value()) : nullptr
       );
     }
   };

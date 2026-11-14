@@ -5,17 +5,28 @@ import AVFoundation
 
 private let ttsLog = Logger(subsystem: "com.nitrovoice", category: "TTS")
 
-class HybridTTS: HybridTTSSpec {
+class HybridTTS: HybridTTSSpec, @unchecked Sendable {
 
   // MARK: - State
 
   private var tts: OpaquePointer?
   private var isSpeaking = false
   private var modelConfig: TTSConfig?
+  private var playbackEnabled = true
 
-  private let processingQueue = DispatchQueue(label: "com.nitrovoice.tts.processing", qos: .userInitiated)
+  // Monotonic token identifying the current utterance. With only a bool, a stop()
+  // followed by a new speak() would un-cancel the older generation and leave two
+  // interleaving into the same player and callbacks.
+  private let genLock = NSLock()
+  private var _generation: Int64 = 0
 
-  // Audio playback
+  // Playback drain tracking, so onDone can fire when the audio has actually
+  // been heard rather than when the last sample was produced.
+  private let drainLock = NSLock()
+  private var pendingBuffers = 0
+  private var generationFinished = false
+  private var doneFired = false
+
   private var audioEngine: AVAudioEngine?
   private var playerNode: AVAudioPlayerNode?
   private var audioFormat: AVAudioFormat?
@@ -32,64 +43,102 @@ class HybridTTS: HybridTTSSpec {
     return Double(SherpaOnnxOfflineTtsNumSpeakers(tts))
   }
 
+  // MARK: - Generation token
+
+  @discardableResult
+  private func bumpGeneration() -> Int64 {
+    genLock.lock(); defer { genLock.unlock() }
+    _generation += 1
+    return _generation
+  }
+
+  private func currentGeneration() -> Int64 {
+    genLock.lock(); defer { genLock.unlock() }
+    return _generation
+  }
+
   // MARK: - Initialize
 
   func initialize(config: TTSConfig) throws -> Promise<Void> {
     return Promise.async {
+      // Re-initializing would otherwise leak the previous engine and leave a
+      // second AVAudioEngine running on the session.
+      self.bumpGeneration()
+      if let existing = self.tts {
+        SherpaOnnxDestroyOfflineTts(existing)
+        self.tts = nil
+      }
+      self.teardownAudioEngine()
+
       self.modelConfig = config
+      self.playbackEnabled = config.playback ?? true
+
+      let modelDir = config.modelDir
+      let files = config.files
+      let fm = FileManager.default
+      func path(_ override: String?, _ fallback: String) -> String {
+        return "\(modelDir)/\(override ?? fallback)"
+      }
 
       var ttsConfig = SherpaOnnxOfflineTtsConfig()
-      ttsConfig.model.num_threads = 2
-      ttsConfig.model.provider = Self.toCString("cpu")
+      ttsConfig.model.num_threads = Int32(config.numThreads ?? 2)
+      ttsConfig.model.provider = Self.toCString((config.provider ?? .cpu).stringValue)
       ttsConfig.model.debug = 0
       ttsConfig.max_num_sentences = 1
 
-      let modelDir = config.modelDir
-      let fm = FileManager.default
-
       ttsLog.info("TTS initialize — modelDir: \(modelDir)")
-      if let entries = try? fm.contentsOfDirectory(atPath: modelDir) {
-        ttsLog.info("modelDir contents: \(entries.joined(separator: ", "))")
-      } else {
-        ttsLog.error("modelDir does not exist or is unreadable: \(modelDir)")
-      }
 
-      let dataDir = ["espeak-ng-data", "data"]
-        .map { "\(modelDir)/\($0)" }
-        .first(where: { fm.fileExists(atPath: $0) })
+      // espeak-ng data lives in a subdirectory whose name varies by bundle.
+      let dataDir: String? = {
+        if let name = files?.dataDir { return "\(modelDir)/\(name)" }
+        return ["espeak-ng-data", "data"]
+          .map { "\(modelDir)/\($0)" }
+          .first(where: { fm.fileExists(atPath: $0) })
+      }()
       ttsLog.info("espeak data dir: \(dataDir ?? "NOT FOUND")")
+
+      let tokens = path(files?.tokens, "tokens.txt")
+      let lengthScale = 1.0 / Float(config.speed ?? 1.0)
 
       switch config.type {
       case .vits:
-        ttsConfig.model.vits.model = Self.toCString("\(modelDir)/model.onnx")
-        ttsConfig.model.vits.tokens = Self.toCString("\(modelDir)/tokens.txt")
+        ttsConfig.model.vits.model = Self.toCString(path(files?.model, "model.onnx"))
+        ttsConfig.model.vits.tokens = Self.toCString(tokens)
         if let dataDir = dataDir {
           ttsConfig.model.vits.data_dir = Self.toCString(dataDir)
         }
-        ttsConfig.model.vits.length_scale = 1.0 / Float(config.speed ?? 1.0)
-
-        let lexiconPath = "\(modelDir)/lexicon.txt"
+        ttsConfig.model.vits.length_scale = lengthScale
+        let lexiconPath = path(files?.lexicon, "lexicon.txt")
         if fm.fileExists(atPath: lexiconPath) {
           ttsConfig.model.vits.lexicon = Self.toCString(lexiconPath)
         }
 
       case .kokoro:
-        ttsConfig.model.kokoro.model = Self.toCString("\(modelDir)/model.onnx")
-        ttsConfig.model.kokoro.voices = Self.toCString("\(modelDir)/voices.bin")
-        ttsConfig.model.kokoro.tokens = Self.toCString("\(modelDir)/tokens.txt")
+        ttsConfig.model.kokoro.model = Self.toCString(path(files?.model, "model.onnx"))
+        ttsConfig.model.kokoro.voices = Self.toCString(path(files?.voices, "voices.bin"))
+        ttsConfig.model.kokoro.tokens = Self.toCString(tokens)
         if let dataDir = dataDir {
           ttsConfig.model.kokoro.data_dir = Self.toCString(dataDir)
         }
-        ttsConfig.model.kokoro.length_scale = 1.0 / Float(config.speed ?? 1.0)
+        ttsConfig.model.kokoro.length_scale = lengthScale
+
+      case .kitten:
+        ttsConfig.model.kitten.model = Self.toCString(path(files?.model, "model.onnx"))
+        ttsConfig.model.kitten.voices = Self.toCString(path(files?.voices, "voices.bin"))
+        ttsConfig.model.kitten.tokens = Self.toCString(tokens)
+        if let dataDir = dataDir {
+          ttsConfig.model.kitten.data_dir = Self.toCString(dataDir)
+        }
+        ttsConfig.model.kitten.length_scale = lengthScale
 
       case .matcha:
-        ttsConfig.model.matcha.acoustic_model = Self.toCString("\(modelDir)/acoustic_model.onnx")
-        ttsConfig.model.matcha.vocoder = Self.toCString("\(modelDir)/vocoder.onnx")
-        ttsConfig.model.matcha.tokens = Self.toCString("\(modelDir)/tokens.txt")
+        ttsConfig.model.matcha.acoustic_model = Self.toCString(path(files?.acousticModel, "acoustic_model.onnx"))
+        ttsConfig.model.matcha.vocoder = Self.toCString(path(files?.vocoder, "vocoder.onnx"))
+        ttsConfig.model.matcha.tokens = Self.toCString(tokens)
         if let dataDir = dataDir {
           ttsConfig.model.matcha.data_dir = Self.toCString(dataDir)
         }
-        ttsConfig.model.matcha.length_scale = 1.0 / Float(config.speed ?? 1.0)
+        ttsConfig.model.matcha.length_scale = lengthScale
       }
 
       let ruleFstsPath = "\(modelDir)/rule.fst"
@@ -99,23 +148,18 @@ class HybridTTS: HybridTTSSpec {
 
       self.tts = SherpaOnnxCreateOfflineTts(&ttsConfig)
       guard self.tts != nil else {
-        for filename in ["model.onnx", "voices.bin", "tokens.txt"] {
-          let path = "\(modelDir)/\(filename)"
-          ttsLog.error("\(filename): \(fm.fileExists(atPath: path) ? "EXISTS" : "MISSING") at \(path)")
-        }
-        if let d = dataDir {
-          if let sub = try? fm.contentsOfDirectory(atPath: d) {
-            ttsLog.info("data dir has \(sub.count) entries: \(sub.prefix(5).joined(separator: ", "))")
-          }
-        } else {
-          ttsLog.error("no espeak data dir found — tried espeak-ng-data and data")
-        }
-        throw NSError(domain: "TTS", code: 1, userInfo: [NSLocalizedDescriptionKey: "Failed to create TTS engine. Check model files in: \(modelDir)"])
+        throw NSError(domain: "TTS", code: 1, userInfo: [NSLocalizedDescriptionKey: "Failed to create the TTS engine from the model files in \(modelDir)."])
       }
 
       let sr = Double(SherpaOnnxOfflineTtsSampleRate(self.tts!))
       ttsLog.info("TTS engine created OK — sampleRate=\(sr)")
-      self.setupAudioEngine(sampleRate: sr)
+      // When playback is disabled we deliberately skip AVAudioEngine setup —
+      // that also avoids taking over the app's AVAudioSession category.
+      if self.playbackEnabled {
+        self.setupAudioEngine(sampleRate: sr)
+      } else {
+        ttsLog.info("playback disabled — audio is delivered via onAudioChunk only")
+      }
     }
   }
 
@@ -152,24 +196,40 @@ class HybridTTS: HybridTTSSpec {
     ttsLog.info("AVAudioEngine started — sampleRate=\(sampleRate)")
   }
 
+  private func teardownAudioEngine() {
+    playerNode?.stop()
+    audioEngine?.stop()
+    audioEngine = nil
+    playerNode = nil
+    audioFormat = nil
+  }
+
   // MARK: - Speak
 
   func speak(
     text: String,
     onAudioChunk: @escaping (_ samples: ArrayBuffer, _ sampleRate: Double) -> Void,
-    onComplete: @escaping () -> Void
+    onGenerated: @escaping () -> Void,
+    onDone: @escaping () -> Void
   ) throws -> Promise<Void> {
     return Promise.async {
       guard let tts = self.tts else {
         throw NSError(domain: "TTS", code: 2, userInfo: [NSLocalizedDescriptionKey: "Not initialized. Call initialize() first."])
       }
 
+      let myGeneration = self.bumpGeneration()
+      self.isSpeaking = true
+
+      self.drainLock.lock()
+      self.pendingBuffers = 0
+      self.generationFinished = false
+      self.doneFired = false
+      self.drainLock.unlock()
+
       // Restart player node in case it was stopped by a previous stop() call
       if let player = self.playerNode, !player.isPlaying {
         player.play()
       }
-
-      self.isSpeaking = true
 
       var genConfig = SherpaOnnxGenerationConfig()
       genConfig.sid = Int32(self.modelConfig?.speakerId ?? 0)
@@ -177,16 +237,18 @@ class HybridTTS: HybridTTSSpec {
 
       let callbackContext = TTSCallbackContext(
         onChunk: onAudioChunk,
-        onComplete: onComplete,
         sampleRate: Double(SherpaOnnxOfflineTtsSampleRate(tts)),
-        isSpeaking: { self.isSpeaking },
+        isCurrent: { [weak self] in self?.currentGeneration() == myGeneration },
+        schedule: { [weak self] pcm in
+          self?.schedule(pcm, generation: myGeneration, onDone: onDone)
+        },
         playerNode: self.playerNode,
         audioFormat: self.audioFormat
       )
 
       let contextPtr = Unmanaged.passRetained(callbackContext).toOpaque()
 
-      SherpaOnnxOfflineTtsGenerateWithConfig(
+      let generated = SherpaOnnxOfflineTtsGenerateWithConfig(
         tts,
         text,
         &genConfig,
@@ -194,19 +256,17 @@ class HybridTTS: HybridTTSSpec {
           guard let arg = arg else { return 0 }
           let ctx = Unmanaged<TTSCallbackContext>.fromOpaque(arg).takeUnretainedValue()
 
-          guard ctx.isSpeaking() else { return 0 }
+          guard ctx.isCurrent() else { return 0 }
 
           if let samplesPtr = samplesPtr, count > 0 {
             let frameCount = Int(count)
 
-            // Schedule for playback
-            if let player = ctx.playerNode,
-               let format = ctx.audioFormat,
+            if let format = ctx.audioFormat,
                let pcmBuffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frameCount)),
                let channelData = pcmBuffer.floatChannelData {
               pcmBuffer.frameLength = AVAudioFrameCount(frameCount)
               memcpy(channelData[0], samplesPtr, frameCount * MemoryLayout<Float>.size)
-              player.scheduleBuffer(pcmBuffer)
+              ctx.schedule(pcmBuffer)
             }
 
             // JS callback with a copy of the samples
@@ -224,20 +284,75 @@ class HybridTTS: HybridTTSSpec {
 
       Unmanaged<TTSCallbackContext>.fromOpaque(contextPtr).release()
 
+      // The C API allocates and returns the whole utterance even when a progress
+      // callback is supplied — not freeing it leaks every generated sample.
+      if let generated = generated {
+        SherpaOnnxDestroyOfflineTtsGeneratedAudio(generated)
+      }
+
       self.isSpeaking = false
 
-      DispatchQueue.main.async {
-        onComplete()
+      // Suppress callbacks for an utterance that stop()/destroy() superseded.
+      guard self.currentGeneration() == myGeneration else { return }
+
+      DispatchQueue.main.async { onGenerated() }
+
+      // Generation is done; onDone waits for the scheduled audio to drain.
+      self.drainLock.lock()
+      self.generationFinished = true
+      let nothingPending = self.pendingBuffers == 0
+      self.drainLock.unlock()
+
+      if nothingPending {
+        self.fireDoneIfReady(generation: myGeneration, onDone: onDone)
       }
     }
+  }
+
+  /// Schedules one generated chunk and counts it, so onDone can wait for the
+  /// audio to actually be heard rather than merely produced.
+  private func schedule(_ pcm: AVAudioPCMBuffer, generation: Int64, onDone: @escaping () -> Void) {
+    guard let player = playerNode else { return }
+
+    drainLock.lock()
+    pendingBuffers += 1
+    drainLock.unlock()
+
+    player.scheduleBuffer(pcm, at: nil, options: [], completionCallbackType: .dataPlayedBack) { [weak self] _ in
+      guard let self = self else { return }
+      self.drainLock.lock()
+      self.pendingBuffers -= 1
+      let drained = self.pendingBuffers == 0 && self.generationFinished
+      self.drainLock.unlock()
+      if drained {
+        self.fireDoneIfReady(generation: generation, onDone: onDone)
+      }
+    }
+  }
+
+  private func fireDoneIfReady(generation: Int64, onDone: @escaping () -> Void) {
+    drainLock.lock()
+    let shouldFire = !doneFired
+    if shouldFire { doneFired = true }
+    drainLock.unlock()
+
+    guard shouldFire, currentGeneration() == generation else { return }
+    DispatchQueue.main.async { onDone() }
   }
 
   // MARK: - Stop / Destroy
 
   func stop() throws -> Promise<Void> {
     return Promise.async {
-      self.isSpeaking = false
-      // Stop and immediately restart so the player is ready for the next speak() call
+      // Bumping the token aborts the in-flight generation at its next chunk and
+      // suppresses its onGenerated/onDone.
+      self.bumpGeneration()
+      self.drainLock.lock()
+      self.pendingBuffers = 0
+      self.generationFinished = false
+      self.doneFired = true
+      self.drainLock.unlock()
+      // Stop and immediately restart so the player is ready for the next speak()
       self.playerNode?.stop()
       self.playerNode?.play()
     }
@@ -245,12 +360,17 @@ class HybridTTS: HybridTTSSpec {
 
   func destroy() throws -> Promise<Void> {
     return Promise.async {
-      self.isSpeaking = false
-      self.playerNode?.stop()
-      self.audioEngine?.stop()
-      self.audioEngine = nil
-      self.playerNode = nil
-      self.audioFormat = nil
+      self.bumpGeneration()
+      self.teardownAudioEngine()
+
+      // sherpa dereferences the engine pointer without validating it, so freeing
+      // it under an in-flight generate is a use-after-free. Wait (bounded) for
+      // the callback loop to unwind.
+      let deadline = Date().addingTimeInterval(2.0)
+      while self.isSpeaking && Date() < deadline {
+        Thread.sleep(forTimeInterval: 0.01)
+      }
+
       if let tts = self.tts {
         SherpaOnnxDestroyOfflineTts(tts)
         self.tts = nil
@@ -269,24 +389,24 @@ class HybridTTS: HybridTTSSpec {
 
 private class TTSCallbackContext {
   let onChunk: (ArrayBuffer, Double) -> Void
-  let onComplete: () -> Void
   let sampleRate: Double
-  let isSpeaking: () -> Bool
+  let isCurrent: () -> Bool
+  let schedule: (AVAudioPCMBuffer) -> Void
   let playerNode: AVAudioPlayerNode?
   let audioFormat: AVAudioFormat?
 
   init(
     onChunk: @escaping (ArrayBuffer, Double) -> Void,
-    onComplete: @escaping () -> Void,
     sampleRate: Double,
-    isSpeaking: @escaping () -> Bool,
+    isCurrent: @escaping () -> Bool,
+    schedule: @escaping (AVAudioPCMBuffer) -> Void,
     playerNode: AVAudioPlayerNode?,
     audioFormat: AVAudioFormat?
   ) {
     self.onChunk = onChunk
-    self.onComplete = onComplete
     self.sampleRate = sampleRate
-    self.isSpeaking = isSpeaking
+    self.isCurrent = isCurrent
+    self.schedule = schedule
     self.playerNode = playerNode
     self.audioFormat = audioFormat
   }

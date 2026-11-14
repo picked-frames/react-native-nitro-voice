@@ -1,10 +1,58 @@
 import { NitroModules } from 'react-native-nitro-modules'
-import type { STT, STTConfig, STTModelType } from './specs/STT.nitro'
-import type { TTS, TTSConfig, TTSModelType } from './specs/TTS.nitro'
-import type { VAD, VADConfig } from './specs/VAD.nitro'
+import type { ExecutionProvider } from './specs/Common.nitro'
+import type { STT, STTConfig, STTModelFiles, STTModelType } from './specs/STT.nitro'
+import type { TTS, TTSConfig, TTSModelFiles, TTSModelType } from './specs/TTS.nitro'
+import type { VAD, VADConfig, VADModel } from './specs/VAD.nitro'
+import type { Audio, AudioConfig } from './specs/Audio.nitro'
+import { describeModelDir, resolveSTTFiles, resolveTTSFiles } from './modelFiles'
+
+/**
+ * Exposed for debugging: given a model directory, report which file was matched
+ * to which role. Useful when a model won't load and you want to see what the
+ * library actually found, rather than guessing at filenames.
+ */
+export { resolveSTTFiles, resolveTTSFiles, describeModelDir }
 
 // Re-export types for consumers
-export type { STTConfig, STTModelType, TTSConfig, TTSModelType, VADConfig }
+export type {
+  AudioConfig,
+  ExecutionProvider,
+  STTConfig,
+  STTModelFiles,
+  STTModelType,
+  TTSConfig,
+  TTSModelFiles,
+  TTSModelType,
+  VADConfig,
+  VADModel,
+}
+
+// ─── Shared ─────────────────────────────────────────────────────────────────
+
+const MAX_THREADS = 8
+
+function clampThreads(n: number | undefined, fallback: number): number {
+  if (n == null || !Number.isFinite(n)) return fallback
+  return Math.min(MAX_THREADS, Math.max(1, Math.floor(n)))
+}
+
+/**
+ * Init failures surface from sherpa-onnx as a null pointer with no detail.
+ * Attach what we looked for and what's actually on disk, which is almost
+ * always enough to see the problem.
+ */
+async function initOrExplain(
+  init: () => Promise<void>,
+  modelDir: string,
+  resolved: Record<string, string | undefined>
+): Promise<void> {
+  try {
+    await init()
+  } catch (e) {
+    const original = e instanceof Error ? e.message : String(e)
+    throw new Error(`${original}\n\n${describeModelDir(modelDir, resolved)}`)
+  }
+}
 
 // ─── STT ────────────────────────────────────────────────────────────────────
 
@@ -31,8 +79,18 @@ export class NitroSTT {
   }
 
   static async create(config: STTConfig): Promise<NitroSTT> {
+    const files = resolveSTTFiles(config.modelDir, config.type, config.files)
+    const resolved: STTConfig = {
+      ...config,
+      files,
+      numThreads: clampThreads(config.numThreads, 2),
+    }
     const hybrid = NitroModules.createHybridObject<STT>('STT')
-    await hybrid.initialize(config)
+    await initOrExplain(
+      () => hybrid.initialize(resolved),
+      config.modelDir,
+      files as Record<string, string | undefined>
+    )
     return new NitroSTT(hybrid)
   }
 
@@ -48,11 +106,14 @@ export class NitroSTT {
   }
 
   async startVADGated(
-    vadModelPath: string,
+    vad: VADConfig,
     callbacks: STTVADCallbacks,
     options?: STTOptions
   ): Promise<void> {
-    await this.hybrid.startVADGated(vadModelPath, callbacks.onTranscript)
+    await this.hybrid.startVADGated(
+      { ...vad, numThreads: clampThreads(vad.numThreads, 1) },
+      callbacks.onTranscript
+    )
     if (options?.mic !== false) {
       await this.hybrid.startMic()
       this.micActive = true
@@ -93,9 +154,22 @@ export class NitroSTT {
 // ─── TTS ────────────────────────────────────────────────────────────────────
 
 export interface TTSCallbacks {
-  onAudioChunk: (samples: ArrayBuffer, sampleRate: number) => void
-  onComplete: () => void
+  /** PCM Float32, delivered as it is generated. */
+  onAudioChunk?: (samples: ArrayBuffer, sampleRate: number) => void
+  /**
+   * Every sample has been produced. If the library is playing the audio,
+   * most of it has not been heard yet — use `onDone` for that.
+   */
+  onGenerated?: () => void
+  /**
+   * Playback finished. Use this before reopening the microphone or tearing
+   * the engine down. Fires immediately after `onGenerated` when
+   * `playback: false`.
+   */
+  onDone?: () => void
 }
+
+const noop = () => {}
 
 export class NitroTTS {
   private hybrid: TTS
@@ -105,17 +179,51 @@ export class NitroTTS {
   }
 
   static async create(config: TTSConfig): Promise<NitroTTS> {
+    const files = resolveTTSFiles(config.modelDir, config.type, config.files)
+    const resolved: TTSConfig = {
+      ...config,
+      files,
+      numThreads: clampThreads(config.numThreads, 2),
+    }
     const hybrid = NitroModules.createHybridObject<TTS>('TTS')
-    await hybrid.initialize(config)
+    await initOrExplain(
+      () => hybrid.initialize(resolved),
+      config.modelDir,
+      files as Record<string, string | undefined>
+    )
     return new NitroTTS(hybrid)
   }
 
-  async speak(text: string, callbacks: TTSCallbacks): Promise<void> {
+  /**
+   * Generate (and, unless `playback: false`, play) speech.
+   *
+   * Resolves when generation finishes — which is well before playback does.
+   * Await `onDone` if you need the audio to have actually finished.
+   */
+  async speak(text: string, callbacks: TTSCallbacks = {}): Promise<void> {
     return this.hybrid.speak(
       text,
-      callbacks.onAudioChunk,
-      callbacks.onComplete
+      callbacks.onAudioChunk ?? noop,
+      callbacks.onGenerated ?? noop,
+      callbacks.onDone ?? noop
     )
+  }
+
+  /** Convenience: resolves when playback has finished, not just generation. */
+  speakUntilDone(text: string, callbacks: TTSCallbacks = {}): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      this.hybrid
+        .speak(
+          text,
+          callbacks.onAudioChunk ?? noop,
+          callbacks.onGenerated ?? noop,
+          () => {
+            callbacks.onDone?.()
+            resolve()
+          }
+        )
+        .catch(reject)
+    })
   }
 
   async stop(): Promise<void> {
@@ -151,7 +259,10 @@ export class NitroVAD {
 
   static async create(config: VADConfig): Promise<NitroVAD> {
     const hybrid = NitroModules.createHybridObject<VAD>('VAD')
-    await hybrid.initialize(config)
+    await hybrid.initialize({
+      ...config,
+      numThreads: clampThreads(config.numThreads, 1),
+    })
     return new NitroVAD(hybrid)
   }
 
@@ -163,6 +274,11 @@ export class NitroVAD {
     this.hybrid.processChunk(samples)
   }
 
+  /** Detection granularity in samples — 512 for Silero, 256 for TEN. */
+  get windowSize(): number {
+    return this.hybrid.windowSize
+  }
+
   reset(): void {
     this.hybrid.reset()
   }
@@ -172,3 +288,52 @@ export class NitroVAD {
   }
 }
 
+// ─── Audio ──────────────────────────────────────────────────────────────────
+
+export interface AudioCallbacks {
+  onFrame: (samples: ArrayBuffer, sampleRate: number) => void
+}
+
+/**
+ * Microphone capture on its own.
+ *
+ * `NitroSTT` uses this internally; it's exposed so an app can own the
+ * recognition step — a cloud STT service, a recording, a custom model —
+ * while still getting native capture and, with `NitroVAD`, native
+ * endpointing. Nothing here touches the network.
+ */
+export class NitroAudio {
+  private hybrid: Audio
+  private running = false
+
+  private constructor(hybrid: Audio) {
+    this.hybrid = hybrid
+  }
+
+  static async create(config: AudioConfig = {}): Promise<NitroAudio> {
+    const hybrid = NitroModules.createHybridObject<Audio>('Audio')
+    await hybrid.initialize(config)
+    return new NitroAudio(hybrid)
+  }
+
+  async start(callbacks: AudioCallbacks): Promise<void> {
+    await this.hybrid.start(callbacks.onFrame)
+    this.running = true
+  }
+
+  stop(): void {
+    if (this.running) {
+      this.hybrid.stop()
+      this.running = false
+    }
+  }
+
+  get sampleRate(): number {
+    return this.hybrid.sampleRate
+  }
+
+  destroy(): void {
+    this.stop()
+    this.hybrid.destroy()
+  }
+}

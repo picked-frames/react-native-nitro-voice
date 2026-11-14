@@ -11,6 +11,14 @@
 namespace margelo::nitro::nitrovoice { struct STTConfig; }
 // Forward declaration of `STTModelType` to properly resolve imports.
 namespace margelo::nitro::nitrovoice { enum class STTModelType; }
+// Forward declaration of `STTModelFiles` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { struct STTModelFiles; }
+// Forward declaration of `ExecutionProvider` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { enum class ExecutionProvider; }
+// Forward declaration of `VADConfig` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { struct VADConfig; }
+// Forward declaration of `VADModel` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { enum class VADModel; }
 
 #include <NitroModules/Promise.hpp>
 #include <NitroModules/JPromise.hpp>
@@ -21,9 +29,17 @@ namespace margelo::nitro::nitrovoice { enum class STTModelType; }
 #include "STTModelType.hpp"
 #include "JSTTModelType.hpp"
 #include <optional>
+#include "STTModelFiles.hpp"
+#include "JSTTModelFiles.hpp"
+#include "ExecutionProvider.hpp"
+#include "JExecutionProvider.hpp"
 #include <functional>
 #include "JFunc_void_std__string.hpp"
 #include <NitroModules/JNICallable.hpp>
+#include "VADConfig.hpp"
+#include "JVADConfig.hpp"
+#include "VADModel.hpp"
+#include "JVADModel.hpp"
 #include <NitroModules/ArrayBuffer.hpp>
 #include <NitroModules/JArrayBuffer.hpp>
 
@@ -90,9 +106,9 @@ namespace margelo::nitro::nitrovoice {
       return __promise;
     }();
   }
-  std::shared_ptr<Promise<void>> JHybridSTTSpec::startVADGated(const std::string& vadModelPath, const std::function<void(const std::string& /* text */)>& onTranscript) {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>(jni::alias_ref<jni::JString> /* vadModelPath */, jni::alias_ref<JFunc_void_std__string::javaobject> /* onTranscript */)>("startVADGated_cxx");
-    auto __result = method(_javaPart, jni::make_jstring(vadModelPath), JFunc_void_std__string_cxx::fromCpp(onTranscript));
+  std::shared_ptr<Promise<void>> JHybridSTTSpec::startVADGated(const VADConfig& vad, const std::function<void(const std::string& /* text */)>& onTranscript) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>(jni::alias_ref<JVADConfig> /* vad */, jni::alias_ref<JFunc_void_std__string::javaobject> /* onTranscript */)>("startVADGated_cxx");
+    auto __result = method(_javaPart, JVADConfig::fromCpp(vad), JFunc_void_std__string_cxx::fromCpp(onTranscript));
     return [&]() {
       auto __promise = Promise<void>::create();
       __result->cthis()->addOnResolvedListener([=](const jni::alias_ref<jni::JObject>& /* unit */) {

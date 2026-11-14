@@ -140,7 +140,10 @@ dependencies {
   // Add a dependency on NitroModules
   implementation project(":react-native-nitro-modules")
 
-  // sherpa-onnx for on-device speech inference
-  implementation "com.github.k2-fsa:sherpa-onnx:v1.13.0"
+  // sherpa-onnx for on-device speech inference. Use the Android AAR module
+  // directly: since v1.13.8 the root `com.github.k2-fsa:sherpa-onnx` coordinate
+  // is an aggregate that also pulls the desktop JVM jar and native libs,
+  // which duplicate the AAR's classes.
+  implementation "com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v1.13.8"
 }
 

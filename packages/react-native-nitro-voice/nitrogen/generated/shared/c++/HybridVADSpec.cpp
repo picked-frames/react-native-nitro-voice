@@ -14,6 +14,7 @@ namespace margelo::nitro::nitrovoice {
     HybridObject::loadHybridMethods();
     // load custom methods/properties
     registerHybrids(this, [](Prototype& prototype) {
+      prototype.registerHybridGetter("windowSize", &HybridVADSpec::getWindowSize);
       prototype.registerHybridMethod("initialize", &HybridVADSpec::initialize);
       prototype.registerHybridMethod("start", &HybridVADSpec::start);
       prototype.registerHybridMethod("processChunk", &HybridVADSpec::processChunk);

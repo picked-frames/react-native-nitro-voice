@@ -121,7 +121,12 @@ open class HybridVADSpec_cxx {
   }
 
   // Properties
-  
+  public final var windowSize: Double {
+    @inline(__always)
+    get {
+      return self.__implementation.windowSize
+    }
+  }
 
   // Methods
   @inline(__always)

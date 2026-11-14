@@ -26,7 +26,16 @@ data class STTConfig(
   val type: STTModelType,
   @DoNotStrip
   @Keep
-  val language: String?
+  val language: String?,
+  @DoNotStrip
+  @Keep
+  val files: STTModelFiles?,
+  @DoNotStrip
+  @Keep
+  val provider: ExecutionProvider?,
+  @DoNotStrip
+  @Keep
+  val numThreads: Double?
 ) {
   /* primary constructor */
 
@@ -36,13 +45,19 @@ data class STTConfig(
     return Objects.deepEquals(this.modelDir, other.modelDir)
       && Objects.deepEquals(this.type, other.type)
       && Objects.deepEquals(this.language, other.language)
+      && Objects.deepEquals(this.files, other.files)
+      && Objects.deepEquals(this.provider, other.provider)
+      && Objects.deepEquals(this.numThreads, other.numThreads)
   }
 
   override fun hashCode(): Int {
     return arrayOf<Any?>(
       modelDir,
       type,
-      language
+      language,
+      files,
+      provider,
+      numThreads
     ).contentDeepHashCode()
   }
 
@@ -54,8 +69,8 @@ data class STTConfig(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(modelDir: String, type: STTModelType, language: String?): STTConfig {
-      return STTConfig(modelDir, type, language)
+    private fun fromCpp(modelDir: String, type: STTModelType, language: String?, files: STTModelFiles?, provider: ExecutionProvider?, numThreads: Double?): STTConfig {
+      return STTConfig(modelDir, type, language, files, provider, numThreads)
     }
   }
 }

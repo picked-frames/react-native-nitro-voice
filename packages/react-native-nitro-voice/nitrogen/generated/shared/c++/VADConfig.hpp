@@ -28,10 +28,15 @@
 #error NitroModules cannot be found! Are you sure you installed NitroModules properly?
 #endif
 
-
+// Forward declaration of `VADModel` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { enum class VADModel; }
+// Forward declaration of `ExecutionProvider` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { enum class ExecutionProvider; }
 
 #include <string>
+#include "VADModel.hpp"
 #include <optional>
+#include "ExecutionProvider.hpp"
 
 namespace margelo::nitro::nitrovoice {
 
@@ -41,13 +46,17 @@ namespace margelo::nitro::nitrovoice {
   struct VADConfig final {
   public:
     std::string modelPath     SWIFT_PRIVATE;
+    std::optional<VADModel> model     SWIFT_PRIVATE;
     std::optional<double> threshold     SWIFT_PRIVATE;
     std::optional<double> minSilenceDuration     SWIFT_PRIVATE;
     std::optional<double> minSpeechDuration     SWIFT_PRIVATE;
+    std::optional<double> maxSpeechDuration     SWIFT_PRIVATE;
+    std::optional<ExecutionProvider> provider     SWIFT_PRIVATE;
+    std::optional<double> numThreads     SWIFT_PRIVATE;
 
   public:
     VADConfig() = default;
-    explicit VADConfig(std::string modelPath, std::optional<double> threshold, std::optional<double> minSilenceDuration, std::optional<double> minSpeechDuration): modelPath(modelPath), threshold(threshold), minSilenceDuration(minSilenceDuration), minSpeechDuration(minSpeechDuration) {}
+    explicit VADConfig(std::string modelPath, std::optional<VADModel> model, std::optional<double> threshold, std::optional<double> minSilenceDuration, std::optional<double> minSpeechDuration, std::optional<double> maxSpeechDuration, std::optional<ExecutionProvider> provider, std::optional<double> numThreads): modelPath(modelPath), model(model), threshold(threshold), minSilenceDuration(minSilenceDuration), minSpeechDuration(minSpeechDuration), maxSpeechDuration(maxSpeechDuration), provider(provider), numThreads(numThreads) {}
 
   public:
     friend bool operator==(const VADConfig& lhs, const VADConfig& rhs) = default;
@@ -64,17 +73,25 @@ namespace margelo::nitro {
       jsi::Object obj = arg.asObject(runtime);
       return margelo::nitro::nitrovoice::VADConfig(
         JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "modelPath"))),
+        JSIConverter<std::optional<margelo::nitro::nitrovoice::VADModel>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "model"))),
         JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "threshold"))),
         JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "minSilenceDuration"))),
-        JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "minSpeechDuration")))
+        JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "minSpeechDuration"))),
+        JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "maxSpeechDuration"))),
+        JSIConverter<std::optional<margelo::nitro::nitrovoice::ExecutionProvider>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "provider"))),
+        JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "numThreads")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::nitrovoice::VADConfig& arg) {
       jsi::Object obj(runtime);
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "modelPath"), JSIConverter<std::string>::toJSI(runtime, arg.modelPath));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "model"), JSIConverter<std::optional<margelo::nitro::nitrovoice::VADModel>>::toJSI(runtime, arg.model));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "threshold"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.threshold));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "minSilenceDuration"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.minSilenceDuration));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "minSpeechDuration"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.minSpeechDuration));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "maxSpeechDuration"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.maxSpeechDuration));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "provider"), JSIConverter<std::optional<margelo::nitro::nitrovoice::ExecutionProvider>>::toJSI(runtime, arg.provider));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "numThreads"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.numThreads));
       return obj;
     }
     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
@@ -86,9 +103,13 @@ namespace margelo::nitro {
         return false;
       }
       if (!JSIConverter<std::string>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "modelPath")))) return false;
+      if (!JSIConverter<std::optional<margelo::nitro::nitrovoice::VADModel>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "model")))) return false;
       if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "threshold")))) return false;
       if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "minSilenceDuration")))) return false;
       if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "minSpeechDuration")))) return false;
+      if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "maxSpeechDuration")))) return false;
+      if (!JSIConverter<std::optional<margelo::nitro::nitrovoice::ExecutionProvider>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "provider")))) return false;
+      if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "numThreads")))) return false;
       return true;
     }
   };

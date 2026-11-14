@@ -17,9 +17,11 @@ Fully offline, on-device **Speech-to-Text** and **Text-to-Speech** for React Nat
 |---------|-------------|
 | **STT Streaming** | Real-time transcription with partial + final results. Best with transducer/Zipformer models. |
 | **STT VAD-gated** | VAD detects end-of-speech, then runs batch inference. Best with Whisper models for conversational AI. |
-| **TTS Streaming** | Generate speech from text with streaming PCM output. Supports VITS, Kokoro, Matcha models. |
+| **TTS Streaming** | Generate speech from text with streaming PCM output. Supports VITS, Kokoro, Matcha models. Plays through the device speaker by default — opt out with `playback: false`. |
 | **VAD Standalone** | Voice Activity Detection as a standalone utility for custom pipelines. |
 | **Mic Capture** | Built-in microphone capture (16kHz mono). Also supports external audio via `feedAudio()`. |
+| **Audio Tap** | `NitroAudio` exposes raw mic frames on their own, so you can pair native capture and VAD with your own recognizer. |
+| **Acceleration** | Optional `provider` / `numThreads` on every engine. Defaults to CPU. |
 
 ## Installation
 
@@ -41,7 +43,7 @@ Then run:
 cd ios && pod install
 ```
 
-CocoaPods will download the sherpa-onnx XCFrameworks (~370 MB) from the upstream GitHub release automatically on first install. No manual framework management required.
+CocoaPods downloads the sherpa-onnx XCFrameworks from the upstream GitHub release automatically on first install — about 74 MiB over the wire, expanding to roughly 370 MB on disk. No manual framework management required.
 
 ### Android Setup
 
@@ -63,25 +65,54 @@ Models are **not bundled** with the library. Download models from the [sherpa-on
 
 ### STT Models
 
-| Type | Required Files | Best For |
-|------|---------------|----------|
-| `whisper` | `encoder.onnx`, `decoder.onnx`, `tokens.txt` | VAD-gated batch mode, high accuracy |
-| `transducer` | `encoder.onnx`, `decoder.onnx`, `joiner.onnx`, `tokens.txt` | Streaming mode, real-time captions |
-| `paraformer` | `model.onnx`, `tokens.txt` | Streaming or batch, balanced |
-| `nemo_ctc` | `model.onnx`, `tokens.txt` | Streaming mode, fast inference |
-| `sense_voice` | `model.onnx`, `tokens.txt` | Batch mode, multilingual |
+Filenames are resolved automatically — point `modelDir` at an unzipped model-zoo
+bundle and the library works out which file is the encoder, which is int8, and so
+on. Override with `files` if you need to.
+
+| Type | Files | Streaming | Best For |
+|------|-------|-----------|----------|
+| `transducer` | encoder + decoder + joiner | ✅ | Real-time captions |
+| `nemo_transducer` | encoder + decoder + joiner | ✅ | **NVIDIA Parakeet TDT, Nemotron streaming** |
+| `paraformer` | encoder + decoder (streaming) / single (offline) | ✅ | Balanced |
+| `nemo_ctc` | single | ✅ | Fast inference |
+| `zipformer2_ctc` | single | streaming only | Cheapest streaming path |
+| `tone_ctc` | single | streaming only | T-One, Russian telephony |
+| `whisper` | encoder + decoder | ❌ | High accuracy — but hallucinates on silence, which VAD-gating triggers |
+| `sense_voice` | single | ❌ | Multilingual, plus emotion/event tags |
+| `zipformer_ctc` | single | ❌ | |
+| `wenet_ctc` | single | ❌ | CTC models from WeNet |
+| `dolphin` | single | ❌ | 40 Eastern languages + Chinese dialects |
+| `omnilingual` | single | ❌ | 1600+ languages |
+| `medasr` | single | ❌ | English, medical domain |
+| `fire_red_asr_ctc` | single | ❌ | Mandarin + English |
+| `telespeech_ctc` | single | ❌ | TeleSpeech |
+
+All types also need a tokens file. `whisper` needs `language`; `sense_voice` accepts it.
 
 ### TTS Models
 
-| Type | Required Files |
-|------|---------------|
-| `vits` | `model.onnx`, `tokens.txt`, optional: `lexicon.txt`, `data/` |
-| `kokoro` | `model.onnx`, `voices.bin`, `tokens.txt`, `data/` |
-| `matcha` | `acoustic_model.onnx`, `vocoder.onnx`, `tokens.txt`, optional: `data/` |
+| Type | Files |
+|------|-------|
+| `vits` | model, tokens, optional lexicon, optional espeak data dir |
+| `kokoro` | model, voices, tokens, espeak data dir |
+| `kitten` | model, voices, tokens, espeak data dir — nano build is ~25 MB |
+| `matcha` | acoustic model, vocoder, tokens, optional espeak data dir |
 
 ### VAD Model
 
-Single file: `silero_vad.onnx` — download from [silero-vad releases](https://github.com/snakers4/silero-vad/releases)
+Two families are supported:
+
+| `model` | File | Window | Notes |
+|---------|------|--------|-------|
+| `silero` (default) | `silero_vad.onnx` | 512 samples (32 ms) | MIT. [silero-vad releases](https://github.com/snakers4/silero-vad/releases) |
+| `ten` | `ten-vad.onnx` | 256 samples (16 ms) | ~300 KB, quicker on speech→silence. [ten-vad](https://github.com/TEN-framework/ten-vad) |
+
+The window size is also the endpoint-detection granularity, which is why TEN VAD
+feels more responsive for turn-taking. Two things to know before choosing it: its
+licence is Apache-2.0 **plus** an Agora non-compete and a single-application
+deployment clause, so read it and fetch the weights yourself; and sherpa-onnx's
+implementation hardcodes the pitch feature to zero, so the vendor's published
+accuracy numbers do not transfer (the latency advantage is architectural and does).
 
 ### Downloading Models
 
@@ -123,7 +154,7 @@ The plugin intentionally does **not** set the iOS deployment target or Android `
 ]
 ```
 
-Then run `npx expo prebuild --clean` and build a dev client. The first iOS `pod install` downloads the sherpa-onnx frameworks (~370 MB).
+Then run `npx expo prebuild --clean` and build a dev client. The first iOS `pod install` downloads the sherpa-onnx frameworks (~74 MiB compressed).
 
 ## Permissions
 
@@ -162,11 +193,14 @@ const stt = await NitroSTT.create({
 });
 
 // Start VAD-gated batch recognition (mic starts automatically)
-await stt.startVADGated('/path/to/silero_vad.onnx', {
-  onTranscript: (text) => {
-    console.log('Transcript:', text);
-  },
-});
+await stt.startVADGated(
+  { modelPath: '/path/to/silero_vad.onnx', minSilenceDuration: 0.4 },
+  {
+    onTranscript: (text) => {
+      console.log('Transcript:', text);
+    },
+  }
+);
 
 // ... user speaks, pauses → clean transcript per utterance
 
@@ -223,16 +257,48 @@ console.log(`Sample rate: ${tts.sampleRate}, Speakers: ${tts.numSpeakers}`);
 
 await tts.speak('Hello, world!', {
   onAudioChunk: (samples, sampleRate) => {
-    // Feed PCM Float32 to your audio player
-    // e.g. expo-av, react-native-audio-api
+    // PCM Float32, delivered as it is generated.
+    // The library is already playing this audio, so use the chunks for
+    // waveform visualisation, recording, or analysis — not playback.
   },
-  onComplete: () => {
-    console.log('Done speaking');
+  onGenerated: () => {
+    // Every sample has been produced. Most of it has NOT been heard yet.
+  },
+  onDone: () => {
+    // Playback finished. Reopen the microphone here, not in onGenerated —
+    // otherwise the assistant hears itself.
   },
 });
 
+// Or, for the common case:
+await tts.speakUntilDone('Hello, world!');
+
 await tts.destroy();
 ```
+
+#### Routing audio to your own player
+
+By default `NitroTTS` plays the generated audio through the device speaker. If you
+want to route it somewhere else — your own mixer, a recording buffer, an audio
+graph — set `playback: false`, otherwise you'll hear the same audio twice.
+
+```typescript
+const tts = await NitroTTS.create({
+  modelDir: '/path/to/kokoro-model',
+  type: 'kokoro',
+  playback: false, // library will not touch the audio session or speaker
+});
+
+await tts.speak('Hello, world!', {
+  onAudioChunk: (samples, sampleRate) => {
+    myPlayer.enqueue(samples, sampleRate); // e.g. react-native-audio-api
+  },
+  onComplete: () => console.log('Done'),
+});
+```
+
+With `playback: false` the library also leaves the iOS `AVAudioSession` category
+alone, so it won't interrupt whatever else your app is playing.
 
 ### VAD Standalone
 
@@ -261,6 +327,32 @@ cleanup();
 vad.destroy();
 ```
 
+### Raw microphone capture
+
+`NitroAudio` is the capture layer `NitroSTT` uses, exposed on its own. Use it when
+you want to own the recognition step — a cloud service, your own model, a recording —
+while keeping native capture and, with `NitroVAD`, native endpointing. Nothing in
+this library talks to the network; where the audio goes is entirely up to you.
+
+```typescript
+import { NitroAudio, NitroVAD } from 'react-native-nitro-voice';
+
+const vad = await NitroVAD.create({ modelPath: '/path/to/silero_vad.onnx' });
+const audio = await NitroAudio.create({ sampleRate: 16000 });
+
+vad.start({
+  onSpeechStart: () => console.log('speech started'),
+  onSpeechEnd: (utterance) => {
+    // A complete utterance, endpointed natively. Send it wherever you like.
+    myTranscriptionService.send(utterance);
+  },
+});
+
+await audio.start({
+  onFrame: (samples) => vad.processChunk(samples),
+});
+```
+
 ## Mode Selection Guide
 
 | Use Case | Mode | Model Type | Why |
@@ -279,7 +371,7 @@ vad.destroy();
 |--------|-------------|
 | `NitroSTT.create(config: STTConfig)` | Factory — creates and initializes STT engine |
 | `startStreaming(callbacks, options?)` | Start streaming recognition with `onPartial`/`onFinal`. Starts mic by default. |
-| `startVADGated(vadModelPath, callbacks, options?)` | Start VAD-gated batch recognition with `onTranscript`. Starts mic by default. |
+| `startVADGated(vadConfig, callbacks, options?)` | Start VAD-gated batch recognition with `onTranscript`. Takes a full `VADConfig`. Starts mic by default. |
 | `feedAudio(samples, sampleRate)` | Feed external audio (any sample rate, resampled internally) |
 | `startMic()` | Manually start device microphone (for advanced use) |
 | `stopMic()` | Manually stop microphone capture |
@@ -291,7 +383,8 @@ vad.destroy();
 | Method | Description |
 |--------|-------------|
 | `NitroTTS.create(config: TTSConfig)` | Factory — creates and initializes TTS engine |
-| `speak(text, callbacks)` | Generate speech with streaming `onAudioChunk`/`onComplete` |
+| `speak(text, callbacks)` | Generate speech with `onAudioChunk` / `onGenerated` / `onDone`. Plays the audio unless `playback: false`. Resolves at end of *generation*. |
+| `speakUntilDone(text, callbacks?)` | As above, but resolves when playback has finished. |
 | `stop()` | Cancel in-progress generation |
 | `destroy()` | Release all native resources |
 | `sampleRate` | Output sample rate of loaded model |
@@ -324,7 +417,9 @@ interface TTSConfig {
   modelDir: string       // Path to directory containing model files
   type: TTSModelType
   speakerId?: number     // Speaker index for multi-speaker models (default: 0)
-  speed?: number         // Playback speed multiplier (default: 1.0)
+  speed?: number         // Speech rate multiplier (default: 1.0)
+  playback?: boolean     // Play through the device speaker (default: true).
+                         // Set false when routing onAudioChunk to your own player.
 }
 
 interface VADConfig {
@@ -363,6 +458,20 @@ npm run ios
 # or
 npm run android
 ```
+
+## A note on model licences
+
+The library is MIT, but the models and the speech stack underneath it are not all
+equally permissive, and a few things are worth knowing before you ship:
+
+- **espeak-ng is GPL-3.0 and is statically linked into any sherpa-onnx build with
+  TTS enabled.** VITS, Kokoro, Kitten and Matcha all use its phoneme data. If you
+  are shipping a closed-source app, look at this before you rely on TTS.
+- **TEN VAD** is Apache-2.0 with an added Agora non-compete and a
+  single-application deployment clause. This library does not redistribute the
+  weights; fetch them yourself and read the terms.
+- **Models are licensed individually.** The sherpa-onnx model zoo mixes Apache-2.0,
+  MIT, CC-BY and non-commercial models. Check the one you ship.
 
 ## License
 

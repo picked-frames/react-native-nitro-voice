@@ -10,7 +10,7 @@ import NitroModules
 /// See ``HybridVADSpec``
 public protocol HybridVADSpec_protocol: HybridObject {
   // Properties
-  
+  var windowSize: Double { get }
 
   // Methods
   func initialize(config: VADConfig) throws -> Promise<Void>

@@ -156,15 +156,20 @@ open class HybridTTSSpec_cxx {
   }
   
   @inline(__always)
-  public final func speak(text: std.string, onAudioChunk: bridge.Func_void_std__shared_ptr_ArrayBuffer__double, onComplete: bridge.Func_void) -> bridge.Result_std__shared_ptr_Promise_void___ {
+  public final func speak(text: std.string, onAudioChunk: bridge.Func_void_std__shared_ptr_ArrayBuffer__double, onGenerated: bridge.Func_void, onDone: bridge.Func_void) -> bridge.Result_std__shared_ptr_Promise_void___ {
     do {
       let __result = try self.__implementation.speak(text: String(text), onAudioChunk: { () -> (ArrayBuffer, Double) -> Void in
         let __wrappedFunction = bridge.wrap_Func_void_std__shared_ptr_ArrayBuffer__double(onAudioChunk)
         return { (__samples: ArrayBuffer, __sampleRate: Double) -> Void in
           __wrappedFunction.call(__samples, __sampleRate)
         }
-      }(), onComplete: { () -> () -> Void in
-        let __wrappedFunction = bridge.wrap_Func_void(onComplete)
+      }(), onGenerated: { () -> () -> Void in
+        let __wrappedFunction = bridge.wrap_Func_void(onGenerated)
+        return { () -> Void in
+          __wrappedFunction.call()
+        }
+      }(), onDone: { () -> () -> Void in
+        let __wrappedFunction = bridge.wrap_Func_void(onDone)
         return { () -> Void in
           __wrappedFunction.call()
         }

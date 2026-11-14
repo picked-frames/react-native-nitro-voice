@@ -5,6 +5,7 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 
 internal class AudioCaptureHelper(
+  private val sampleRate: Int = DEFAULT_SAMPLE_RATE,
   private val onAudioChunk: (FloatArray) -> Unit
 ) {
   private var audioRecord: AudioRecord? = null
@@ -12,18 +13,18 @@ internal class AudioCaptureHelper(
   private var recordingThread: Thread? = null
 
   companion object {
-    private const val SAMPLE_RATE = 16000
+    const val DEFAULT_SAMPLE_RATE = 16000
     private const val CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO
     private const val AUDIO_FORMAT = AudioFormat.ENCODING_PCM_FLOAT
   }
 
   fun start() {
-    val minBufferSize = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT)
-    val bufferSize = maxOf(minBufferSize, SAMPLE_RATE) // At least 1 second of buffer
+    val minBufferSize = AudioRecord.getMinBufferSize(sampleRate, CHANNEL_CONFIG, AUDIO_FORMAT)
+    val bufferSize = maxOf(minBufferSize, sampleRate) // At least 1 second of buffer
 
     audioRecord = AudioRecord(
       MediaRecorder.AudioSource.MIC,
-      SAMPLE_RATE,
+      sampleRate,
       CHANNEL_CONFIG,
       AUDIO_FORMAT,
       bufferSize * 4 // Float = 4 bytes

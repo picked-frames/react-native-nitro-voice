@@ -6,7 +6,11 @@ class AudioCapture {
   var onAudioChunk: ((_ samples: UnsafePointer<Float>, _ count: Int) -> Void)?
 
   private var audioEngine: AVAudioEngine?
-  private let targetSampleRate: Double = 16000
+  private let targetSampleRate: Double
+
+  init(targetSampleRate: Double = 16000) {
+    self.targetSampleRate = targetSampleRate
+  }
 
   func start() throws {
     let session = AVAudioSession.sharedInstance()

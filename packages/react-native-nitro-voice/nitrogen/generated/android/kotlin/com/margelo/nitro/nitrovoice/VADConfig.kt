@@ -23,13 +23,25 @@ data class VADConfig(
   val modelPath: String,
   @DoNotStrip
   @Keep
+  val model: VADModel?,
+  @DoNotStrip
+  @Keep
   val threshold: Double?,
   @DoNotStrip
   @Keep
   val minSilenceDuration: Double?,
   @DoNotStrip
   @Keep
-  val minSpeechDuration: Double?
+  val minSpeechDuration: Double?,
+  @DoNotStrip
+  @Keep
+  val maxSpeechDuration: Double?,
+  @DoNotStrip
+  @Keep
+  val provider: ExecutionProvider?,
+  @DoNotStrip
+  @Keep
+  val numThreads: Double?
 ) {
   /* primary constructor */
 
@@ -37,17 +49,25 @@ data class VADConfig(
     if (this === other) return true
     if (other !is VADConfig) return false
     return Objects.deepEquals(this.modelPath, other.modelPath)
+      && Objects.deepEquals(this.model, other.model)
       && Objects.deepEquals(this.threshold, other.threshold)
       && Objects.deepEquals(this.minSilenceDuration, other.minSilenceDuration)
       && Objects.deepEquals(this.minSpeechDuration, other.minSpeechDuration)
+      && Objects.deepEquals(this.maxSpeechDuration, other.maxSpeechDuration)
+      && Objects.deepEquals(this.provider, other.provider)
+      && Objects.deepEquals(this.numThreads, other.numThreads)
   }
 
   override fun hashCode(): Int {
     return arrayOf<Any?>(
       modelPath,
+      model,
       threshold,
       minSilenceDuration,
-      minSpeechDuration
+      minSpeechDuration,
+      maxSpeechDuration,
+      provider,
+      numThreads
     ).contentDeepHashCode()
   }
 
@@ -59,8 +79,8 @@ data class VADConfig(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(modelPath: String, threshold: Double?, minSilenceDuration: Double?, minSpeechDuration: Double?): VADConfig {
-      return VADConfig(modelPath, threshold, minSilenceDuration, minSpeechDuration)
+    private fun fromCpp(modelPath: String, model: VADModel?, threshold: Double?, minSilenceDuration: Double?, minSpeechDuration: Double?, maxSpeechDuration: Double?, provider: ExecutionProvider?, numThreads: Double?): VADConfig {
+      return VADConfig(modelPath, model, threshold, minSilenceDuration, minSpeechDuration, maxSpeechDuration, provider, numThreads)
     }
   }
 }

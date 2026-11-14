@@ -16,6 +16,14 @@ namespace NitroVoice { class HybridSTTSpec_cxx; }
 namespace margelo::nitro::nitrovoice { struct STTConfig; }
 // Forward declaration of `STTModelType` to properly resolve imports.
 namespace margelo::nitro::nitrovoice { enum class STTModelType; }
+// Forward declaration of `STTModelFiles` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { struct STTModelFiles; }
+// Forward declaration of `ExecutionProvider` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { enum class ExecutionProvider; }
+// Forward declaration of `VADConfig` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { struct VADConfig; }
+// Forward declaration of `VADModel` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { enum class VADModel; }
 // Forward declaration of `ArrayBufferHolder` to properly resolve imports.
 namespace NitroModules { class ArrayBufferHolder; }
 
@@ -24,7 +32,11 @@ namespace NitroModules { class ArrayBufferHolder; }
 #include <string>
 #include "STTModelType.hpp"
 #include <optional>
+#include "STTModelFiles.hpp"
+#include "ExecutionProvider.hpp"
 #include <functional>
+#include "VADConfig.hpp"
+#include "VADModel.hpp"
 #include <NitroModules/ArrayBuffer.hpp>
 #include <NitroModules/ArrayBufferHolder.hpp>
 
@@ -94,8 +106,8 @@ namespace margelo::nitro::nitrovoice {
       auto __value = std::move(__result.value());
       return __value;
     }
-    inline std::shared_ptr<Promise<void>> startVADGated(const std::string& vadModelPath, const std::function<void(const std::string& /* text */)>& onTranscript) override {
-      auto __result = _swiftPart.startVADGated(vadModelPath, onTranscript);
+    inline std::shared_ptr<Promise<void>> startVADGated(const VADConfig& vad, const std::function<void(const std::string& /* text */)>& onTranscript) override {
+      auto __result = _swiftPart.startVADGated(std::forward<decltype(vad)>(vad), onTranscript);
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());
       }

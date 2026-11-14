@@ -18,10 +18,28 @@ public extension STTConfig {
   /**
    * Create a new instance of `STTConfig`.
    */
-  init(modelDir: String, type: STTModelType, language: String?) {
+  init(modelDir: String, type: STTModelType, language: String?, files: STTModelFiles?, provider: ExecutionProvider?, numThreads: Double?) {
     self.init(std.string(modelDir), type, { () -> bridge.std__optional_std__string_ in
       if let __unwrappedValue = language {
         return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_STTModelFiles_ in
+      if let __unwrappedValue = files {
+        return bridge.create_std__optional_STTModelFiles_(__unwrappedValue)
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_ExecutionProvider_ in
+      if let __unwrappedValue = provider {
+        return bridge.create_std__optional_ExecutionProvider_(__unwrappedValue)
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_double_ in
+      if let __unwrappedValue = numThreads {
+        return bridge.create_std__optional_double_(__unwrappedValue)
       } else {
         return .init()
       }
@@ -44,6 +62,28 @@ public extension STTConfig {
       if bridge.has_value_std__optional_std__string_(self.__language) {
         let __unwrapped = bridge.get_std__optional_std__string_(self.__language)
         return String(__unwrapped)
+      } else {
+        return nil
+      }
+    }()
+  }
+  
+  @inline(__always)
+  var files: STTModelFiles? {
+    return self.__files.value
+  }
+  
+  @inline(__always)
+  var provider: ExecutionProvider? {
+    return self.__provider.value
+  }
+  
+  @inline(__always)
+  var numThreads: Double? {
+    return { () -> Double? in
+      if bridge.has_value_std__optional_double_(self.__numThreads) {
+        let __unwrapped = bridge.get_std__optional_double_(self.__numThreads)
+        return __unwrapped
       } else {
         return nil
       }

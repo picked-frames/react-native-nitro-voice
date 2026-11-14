@@ -16,8 +16,7 @@
     "react": "19.2.3",
     "react-native": "0.86.0",
     "react-native-fs": "^2.20.0",
-    "react-native-nitro-fetch": "^1.1.2",
-    "react-native-nitro-modules": "0.36.1",
+    "react-native-nitro-modules": "0.36.5",
     "react-native-nitro-voice": "../packages/react-native-nitro-voice",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-zip-archive": "^8.0.1"

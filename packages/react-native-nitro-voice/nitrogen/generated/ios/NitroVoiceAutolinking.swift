@@ -47,4 +47,28 @@ public final class NitroVoiceAutolinking {
   public static func isVADRecyclable() -> Bool {
     return HybridVAD.self is any RecyclableView.Type
   }
+  
+  public static func createAudio() -> bridge.std__shared_ptr_HybridAudioSpec_ {
+    let hybridObject = HybridAudio()
+    return { () -> bridge.std__shared_ptr_HybridAudioSpec_ in
+      let __cxxWrapped = hybridObject.getCxxWrapper()
+      return __cxxWrapped.getCxxPart()
+    }()
+  }
+  
+  public static func isAudioRecyclable() -> Bool {
+    return HybridAudio.self is any RecyclableView.Type
+  }
+  
+  public static func createFiles() -> bridge.std__shared_ptr_HybridFilesSpec_ {
+    let hybridObject = HybridFiles()
+    return { () -> bridge.std__shared_ptr_HybridFilesSpec_ in
+      let __cxxWrapped = hybridObject.getCxxWrapper()
+      return __cxxWrapped.getCxxPart()
+    }()
+  }
+  
+  public static func isFilesRecyclable() -> Bool {
+    return HybridFiles.self is any RecyclableView.Type
+  }
 }

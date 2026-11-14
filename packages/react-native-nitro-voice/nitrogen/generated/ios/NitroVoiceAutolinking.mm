@@ -13,6 +13,8 @@
 #include "HybridSTTSpecSwift.hpp"
 #include "HybridTTSSpecSwift.hpp"
 #include "HybridVADSpecSwift.hpp"
+#include "HybridAudioSpecSwift.hpp"
+#include "HybridFilesSpecSwift.hpp"
 
 @interface NitroVoiceAutolinking : NSObject
 @end
@@ -41,6 +43,20 @@
     "VAD",
     []() -> std::shared_ptr<HybridObject> {
       std::shared_ptr<HybridVADSpec> hybridObject = NitroVoice::NitroVoiceAutolinking::createVAD();
+      return hybridObject;
+    }
+  );
+  HybridObjectRegistry::registerHybridObjectConstructor(
+    "Audio",
+    []() -> std::shared_ptr<HybridObject> {
+      std::shared_ptr<HybridAudioSpec> hybridObject = NitroVoice::NitroVoiceAutolinking::createAudio();
+      return hybridObject;
+    }
+  );
+  HybridObjectRegistry::registerHybridObjectConstructor(
+    "Files",
+    []() -> std::shared_ptr<HybridObject> {
+      std::shared_ptr<HybridFilesSpec> hybridObject = NitroVoice::NitroVoiceAutolinking::createFiles();
       return hybridObject;
     }
   );

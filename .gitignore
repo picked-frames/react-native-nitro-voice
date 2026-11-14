@@ -81,6 +81,7 @@ lib/
 packages/react-native-nitro-voice/vendor/sherpa-onnx-ios/
 onnxruntime.xcframework
 sherpa-onnx.xcframework
+SherpaOnnxC.xcframework
 
 # caches
 .eslintcache

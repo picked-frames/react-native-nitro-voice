@@ -173,9 +173,9 @@ open class HybridSTTSpec_cxx {
   }
   
   @inline(__always)
-  public final func startVADGated(vadModelPath: std.string, onTranscript: bridge.Func_void_std__string) -> bridge.Result_std__shared_ptr_Promise_void___ {
+  public final func startVADGated(vad: VADConfig, onTranscript: bridge.Func_void_std__string) -> bridge.Result_std__shared_ptr_Promise_void___ {
     do {
-      let __result = try self.__implementation.startVADGated(vadModelPath: String(vadModelPath), onTranscript: { () -> (String) -> Void in
+      let __result = try self.__implementation.startVADGated(vad: vad, onTranscript: { () -> (String) -> Void in
         let __wrappedFunction = bridge.wrap_Func_void_std__string(onTranscript)
         return { (__text: String) -> Void in
           __wrappedFunction.call(std.string(__text))

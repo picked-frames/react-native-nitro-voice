@@ -15,7 +15,7 @@ public protocol HybridSTTSpec_protocol: HybridObject {
   // Methods
   func initialize(config: STTConfig) throws -> Promise<Void>
   func startStreaming(onPartial: @escaping (_ text: String) -> Void, onFinal: @escaping (_ text: String) -> Void) throws -> Promise<Void>
-  func startVADGated(vadModelPath: String, onTranscript: @escaping (_ text: String) -> Void) throws -> Promise<Void>
+  func startVADGated(vad: VADConfig, onTranscript: @escaping (_ text: String) -> Void) throws -> Promise<Void>
   func feedAudio(samples: ArrayBuffer, sampleRate: Double) throws -> Void
   func startMic() throws -> Promise<Void>
   func stopMic() throws -> Void

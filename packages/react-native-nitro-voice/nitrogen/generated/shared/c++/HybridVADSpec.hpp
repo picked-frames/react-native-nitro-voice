@@ -48,7 +48,7 @@ namespace margelo::nitro::nitrovoice {
 
     public:
       // Properties
-      
+      virtual double getWindowSize() = 0;
 
     public:
       // Methods

@@ -30,10 +30,16 @@
 
 // Forward declaration of `TTSModelType` to properly resolve imports.
 namespace margelo::nitro::nitrovoice { enum class TTSModelType; }
+// Forward declaration of `TTSModelFiles` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { struct TTSModelFiles; }
+// Forward declaration of `ExecutionProvider` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { enum class ExecutionProvider; }
 
 #include <string>
 #include "TTSModelType.hpp"
 #include <optional>
+#include "TTSModelFiles.hpp"
+#include "ExecutionProvider.hpp"
 
 namespace margelo::nitro::nitrovoice {
 
@@ -46,10 +52,14 @@ namespace margelo::nitro::nitrovoice {
     TTSModelType type     SWIFT_PRIVATE;
     std::optional<double> speakerId     SWIFT_PRIVATE;
     std::optional<double> speed     SWIFT_PRIVATE;
+    std::optional<bool> playback     SWIFT_PRIVATE;
+    std::optional<TTSModelFiles> files     SWIFT_PRIVATE;
+    std::optional<ExecutionProvider> provider     SWIFT_PRIVATE;
+    std::optional<double> numThreads     SWIFT_PRIVATE;
 
   public:
     TTSConfig() = default;
-    explicit TTSConfig(std::string modelDir, TTSModelType type, std::optional<double> speakerId, std::optional<double> speed): modelDir(modelDir), type(type), speakerId(speakerId), speed(speed) {}
+    explicit TTSConfig(std::string modelDir, TTSModelType type, std::optional<double> speakerId, std::optional<double> speed, std::optional<bool> playback, std::optional<TTSModelFiles> files, std::optional<ExecutionProvider> provider, std::optional<double> numThreads): modelDir(modelDir), type(type), speakerId(speakerId), speed(speed), playback(playback), files(files), provider(provider), numThreads(numThreads) {}
 
   public:
     friend bool operator==(const TTSConfig& lhs, const TTSConfig& rhs) = default;
@@ -68,7 +78,11 @@ namespace margelo::nitro {
         JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "modelDir"))),
         JSIConverter<margelo::nitro::nitrovoice::TTSModelType>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "type"))),
         JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "speakerId"))),
-        JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "speed")))
+        JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "speed"))),
+        JSIConverter<std::optional<bool>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "playback"))),
+        JSIConverter<std::optional<margelo::nitro::nitrovoice::TTSModelFiles>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "files"))),
+        JSIConverter<std::optional<margelo::nitro::nitrovoice::ExecutionProvider>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "provider"))),
+        JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "numThreads")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::nitrovoice::TTSConfig& arg) {
@@ -77,6 +91,10 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "type"), JSIConverter<margelo::nitro::nitrovoice::TTSModelType>::toJSI(runtime, arg.type));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "speakerId"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.speakerId));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "speed"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.speed));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "playback"), JSIConverter<std::optional<bool>>::toJSI(runtime, arg.playback));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "files"), JSIConverter<std::optional<margelo::nitro::nitrovoice::TTSModelFiles>>::toJSI(runtime, arg.files));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "provider"), JSIConverter<std::optional<margelo::nitro::nitrovoice::ExecutionProvider>>::toJSI(runtime, arg.provider));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "numThreads"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.numThreads));
       return obj;
     }
     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
@@ -91,6 +109,10 @@ namespace margelo::nitro {
       if (!JSIConverter<margelo::nitro::nitrovoice::TTSModelType>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "type")))) return false;
       if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "speakerId")))) return false;
       if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "speed")))) return false;
+      if (!JSIConverter<std::optional<bool>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "playback")))) return false;
+      if (!JSIConverter<std::optional<margelo::nitro::nitrovoice::TTSModelFiles>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "files")))) return false;
+      if (!JSIConverter<std::optional<margelo::nitro::nitrovoice::ExecutionProvider>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "provider")))) return false;
+      if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "numThreads")))) return false;
       return true;
     }
   };

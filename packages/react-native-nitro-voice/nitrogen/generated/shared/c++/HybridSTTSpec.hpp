@@ -15,11 +15,14 @@
 
 // Forward declaration of `STTConfig` to properly resolve imports.
 namespace margelo::nitro::nitrovoice { struct STTConfig; }
+// Forward declaration of `VADConfig` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { struct VADConfig; }
 
 #include <NitroModules/Promise.hpp>
 #include "STTConfig.hpp"
 #include <string>
 #include <functional>
+#include "VADConfig.hpp"
 #include <NitroModules/ArrayBuffer.hpp>
 
 namespace margelo::nitro::nitrovoice {
@@ -55,7 +58,7 @@ namespace margelo::nitro::nitrovoice {
       // Methods
       virtual std::shared_ptr<Promise<void>> initialize(const STTConfig& config) = 0;
       virtual std::shared_ptr<Promise<void>> startStreaming(const std::function<void(const std::string& /* text */)>& onPartial, const std::function<void(const std::string& /* text */)>& onFinal) = 0;
-      virtual std::shared_ptr<Promise<void>> startVADGated(const std::string& vadModelPath, const std::function<void(const std::string& /* text */)>& onTranscript) = 0;
+      virtual std::shared_ptr<Promise<void>> startVADGated(const VADConfig& vad, const std::function<void(const std::string& /* text */)>& onTranscript) = 0;
       virtual void feedAudio(const std::shared_ptr<ArrayBuffer>& samples, double sampleRate) = 0;
       virtual std::shared_ptr<Promise<void>> startMic() = 0;
       virtual void stopMic() = 0;

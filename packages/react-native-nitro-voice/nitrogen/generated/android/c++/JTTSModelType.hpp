@@ -48,6 +48,9 @@ namespace margelo::nitro::nitrovoice {
         case TTSModelType::KOKORO:
           static const auto fieldKOKORO = clazz->getStaticField<JTTSModelType>("KOKORO");
           return clazz->getStaticFieldValue(fieldKOKORO);
+        case TTSModelType::KITTEN:
+          static const auto fieldKITTEN = clazz->getStaticField<JTTSModelType>("KITTEN");
+          return clazz->getStaticFieldValue(fieldKITTEN);
         case TTSModelType::MATCHA:
           static const auto fieldMATCHA = clazz->getStaticField<JTTSModelType>("MATCHA");
           return clazz->getStaticFieldValue(fieldMATCHA);

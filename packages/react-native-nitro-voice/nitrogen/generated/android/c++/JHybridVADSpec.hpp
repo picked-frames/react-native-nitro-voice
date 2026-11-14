@@ -50,7 +50,7 @@ namespace margelo::nitro::nitrovoice {
 
   public:
     // Properties
-    
+    double getWindowSize() override;
 
   public:
     // Methods

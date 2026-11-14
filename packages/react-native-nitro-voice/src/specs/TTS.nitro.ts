@@ -1,12 +1,50 @@
 import type { HybridObject } from 'react-native-nitro-modules'
+import type { ExecutionProvider } from './Common.nitro'
 
-export type TTSModelType = 'vits' | 'kokoro' | 'matcha'
+/**
+ * TTS model families.
+ *
+ * - `vits` — VITS / Piper
+ * - `kokoro` — Kokoro
+ * - `kitten` — KittenTTS. Same layout as Kokoro; the nano build is ~25 MB
+ * - `matcha` — Matcha (acoustic model + separate vocoder)
+ */
+export type TTSModelType = 'vits' | 'kokoro' | 'kitten' | 'matcha'
+
+/**
+ * Explicit filenames within `modelDir`, overriding the defaults.
+ * `NitroTTS.create` fills this in by inspecting the directory.
+ */
+export interface TTSModelFiles {
+  model?: string
+  tokens?: string
+  voices?: string
+  acousticModel?: string
+  vocoder?: string
+  lexicon?: string
+  /** Directory name for espeak-ng data (usually `espeak-ng-data` or `data`). */
+  dataDir?: string
+}
 
 export interface TTSConfig {
   modelDir: string
   type: TTSModelType
   speakerId?: number
   speed?: number
+  /**
+   * Play the generated audio through the device speaker (default: true).
+   *
+   * Set this to `false` when you want to route the PCM delivered to
+   * `onAudioChunk` into your own audio player — leaving it enabled would
+   * play the same audio twice.
+   */
+  playback?: boolean
+  /** Filenames within `modelDir`. Resolved automatically when omitted. */
+  files?: TTSModelFiles
+  /** Execution provider (default: `cpu`). */
+  provider?: ExecutionProvider
+  /** ONNX Runtime threads (default: 2). Clamped to 1–8. */
+  numThreads?: number
 }
 
 export interface TTS
@@ -19,16 +57,23 @@ export interface TTS
 
   /**
    * Generate speech from text.
-   * Calls onAudioChunk with PCM Float32 data as it is generated.
-   * Calls onComplete when generation finishes.
+   *
+   * - `onAudioChunk` — PCM Float32, delivered as it is generated.
+   * - `onGenerated` — every sample has been produced. If the library is
+   *   playing the audio, most of it has NOT been heard yet.
+   * - `onDone` — playback finished. This is the one to use before reopening
+   *   the microphone or tearing the engine down. When `playback` is false
+   *   there is nothing to wait for, so it fires immediately after
+   *   `onGenerated`.
    */
   speak(
     text: string,
     onAudioChunk: (samples: ArrayBuffer, sampleRate: number) => void,
-    onComplete: () => void
+    onGenerated: () => void,
+    onDone: () => void
   ): Promise<void>
 
-  /** Stop any in-progress speech generation. */
+  /** Stop generation and playback. Neither `onGenerated` nor `onDone` fires. */
   stop(): Promise<void>
 
   /** Release all native resources. The instance cannot be reused after this. */

@@ -14,13 +14,19 @@ namespace NitroVoice { class HybridVADSpec_cxx; }
 
 // Forward declaration of `VADConfig` to properly resolve imports.
 namespace margelo::nitro::nitrovoice { struct VADConfig; }
+// Forward declaration of `VADModel` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { enum class VADModel; }
+// Forward declaration of `ExecutionProvider` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { enum class ExecutionProvider; }
 // Forward declaration of `ArrayBufferHolder` to properly resolve imports.
 namespace NitroModules { class ArrayBufferHolder; }
 
 #include <NitroModules/Promise.hpp>
 #include "VADConfig.hpp"
 #include <string>
+#include "VADModel.hpp"
 #include <optional>
+#include "ExecutionProvider.hpp"
 #include <functional>
 #include <NitroModules/ArrayBuffer.hpp>
 #include <NitroModules/ArrayBufferHolder.hpp>
@@ -71,7 +77,9 @@ namespace margelo::nitro::nitrovoice {
 
   public:
     // Properties
-    
+    inline double getWindowSize() noexcept override {
+      return _swiftPart.getWindowSize();
+    }
 
   public:
     // Methods

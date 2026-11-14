@@ -21,6 +21,8 @@ public extension TTSModelType {
         self = .vits
       case "kokoro":
         self = .kokoro
+      case "kitten":
+        self = .kitten
       case "matcha":
         self = .matcha
       default:
@@ -37,6 +39,8 @@ public extension TTSModelType {
         return "vits"
       case .kokoro:
         return "kokoro"
+      case .kitten:
+        return "kitten"
       case .matcha:
         return "matcha"
     }

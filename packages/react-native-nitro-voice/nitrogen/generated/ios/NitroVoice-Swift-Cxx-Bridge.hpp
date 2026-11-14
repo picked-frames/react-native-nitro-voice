@@ -10,14 +10,30 @@
 // Forward declarations of C++ defined types
 // Forward declaration of `ArrayBufferHolder` to properly resolve imports.
 namespace NitroModules { class ArrayBufferHolder; }
+// Forward declaration of `ExecutionProvider` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { enum class ExecutionProvider; }
+// Forward declaration of `HybridAudioSpec` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { class HybridAudioSpec; }
+// Forward declaration of `HybridFilesSpec` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { class HybridFilesSpec; }
 // Forward declaration of `HybridSTTSpec` to properly resolve imports.
 namespace margelo::nitro::nitrovoice { class HybridSTTSpec; }
 // Forward declaration of `HybridTTSSpec` to properly resolve imports.
 namespace margelo::nitro::nitrovoice { class HybridTTSSpec; }
 // Forward declaration of `HybridVADSpec` to properly resolve imports.
 namespace margelo::nitro::nitrovoice { class HybridVADSpec; }
+// Forward declaration of `STTModelFiles` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { struct STTModelFiles; }
+// Forward declaration of `TTSModelFiles` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { struct TTSModelFiles; }
+// Forward declaration of `VADModel` to properly resolve imports.
+namespace margelo::nitro::nitrovoice { enum class VADModel; }
 
 // Forward declarations of Swift defined types
+// Forward declaration of `HybridAudioSpec_cxx` to properly resolve imports.
+namespace NitroVoice { class HybridAudioSpec_cxx; }
+// Forward declaration of `HybridFilesSpec_cxx` to properly resolve imports.
+namespace NitroVoice { class HybridFilesSpec_cxx; }
 // Forward declaration of `HybridSTTSpec_cxx` to properly resolve imports.
 namespace NitroVoice { class HybridSTTSpec_cxx; }
 // Forward declaration of `HybridTTSSpec_cxx` to properly resolve imports.
@@ -26,9 +42,15 @@ namespace NitroVoice { class HybridTTSSpec_cxx; }
 namespace NitroVoice { class HybridVADSpec_cxx; }
 
 // Include C++ defined types
+#include "ExecutionProvider.hpp"
+#include "HybridAudioSpec.hpp"
+#include "HybridFilesSpec.hpp"
 #include "HybridSTTSpec.hpp"
 #include "HybridTTSSpec.hpp"
 #include "HybridVADSpec.hpp"
+#include "STTModelFiles.hpp"
+#include "TTSModelFiles.hpp"
+#include "VADModel.hpp"
 #include <NitroModules/ArrayBuffer.hpp>
 #include <NitroModules/ArrayBufferHolder.hpp>
 #include <NitroModules/Promise.hpp>
@@ -39,6 +61,7 @@ namespace NitroVoice { class HybridVADSpec_cxx; }
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 /**
  * Contains specialized versions of C++ templated types so they can be accessed from Swift,
@@ -102,73 +125,6 @@ namespace margelo::nitro::nitrovoice::bridge::swift {
     return Func_void_std__exception_ptr_Wrapper(std::move(value));
   }
   
-  // pragma MARK: std::optional<std::string>
-  /**
-   * Specialized version of `std::optional<std::string>`.
-   */
-  using std__optional_std__string_ = std::optional<std::string>;
-  inline std::optional<std::string> create_std__optional_std__string_(const std::string& value) noexcept {
-    return std::optional<std::string>(value);
-  }
-  inline bool has_value_std__optional_std__string_(const std::optional<std::string>& optional) noexcept {
-    return optional.has_value();
-  }
-  inline std::string get_std__optional_std__string_(const std::optional<std::string>& optional) noexcept {
-    return optional.value();
-  }
-  
-  // pragma MARK: std::function<void(const std::string& /* text */)>
-  /**
-   * Specialized version of `std::function<void(const std::string&)>`.
-   */
-  using Func_void_std__string = std::function<void(const std::string& /* text */)>;
-  /**
-   * Wrapper class for a `std::function<void(const std::string& / * text * /)>`, this can be used from Swift.
-   */
-  class Func_void_std__string_Wrapper final {
-  public:
-    explicit Func_void_std__string_Wrapper(std::function<void(const std::string& /* text */)>&& func): _function(std::make_unique<std::function<void(const std::string& /* text */)>>(std::move(func))) {}
-    inline void call(std::string text) const noexcept {
-      _function->operator()(text);
-    }
-  private:
-    std::unique_ptr<std::function<void(const std::string& /* text */)>> _function;
-  } SWIFT_NONCOPYABLE;
-  Func_void_std__string create_Func_void_std__string(void* NON_NULL swiftClosureWrapper) noexcept;
-  inline Func_void_std__string_Wrapper wrap_Func_void_std__string(Func_void_std__string value) noexcept {
-    return Func_void_std__string_Wrapper(std::move(value));
-  }
-  
-  // pragma MARK: std::shared_ptr<HybridSTTSpec>
-  /**
-   * Specialized version of `std::shared_ptr<HybridSTTSpec>`.
-   */
-  using std__shared_ptr_HybridSTTSpec_ = std::shared_ptr<HybridSTTSpec>;
-  std::shared_ptr<HybridSTTSpec> create_std__shared_ptr_HybridSTTSpec_(void* NON_NULL swiftUnsafePointer) noexcept;
-  void* NON_NULL get_std__shared_ptr_HybridSTTSpec_(std__shared_ptr_HybridSTTSpec_ cppType);
-  
-  // pragma MARK: std::weak_ptr<HybridSTTSpec>
-  using std__weak_ptr_HybridSTTSpec_ = std::weak_ptr<HybridSTTSpec>;
-  inline std__weak_ptr_HybridSTTSpec_ weakify_std__shared_ptr_HybridSTTSpec_(const std::shared_ptr<HybridSTTSpec>& strong) noexcept { return strong; }
-  
-  // pragma MARK: Result<std::shared_ptr<Promise<void>>>
-  using Result_std__shared_ptr_Promise_void___ = Result<std::shared_ptr<Promise<void>>>;
-  inline Result_std__shared_ptr_Promise_void___ create_Result_std__shared_ptr_Promise_void___(const std::shared_ptr<Promise<void>>& value) noexcept {
-    return Result<std::shared_ptr<Promise<void>>>::withValue(value);
-  }
-  inline Result_std__shared_ptr_Promise_void___ create_Result_std__shared_ptr_Promise_void___(const std::exception_ptr& error) noexcept {
-    return Result<std::shared_ptr<Promise<void>>>::withError(error);
-  }
-  
-  // pragma MARK: Result<void>
-  using Result_void_ = Result<void>;
-  inline Result_void_ create_Result_void_() noexcept {
-    return Result<void>::withValue();
-  }
-  inline Result_void_ create_Result_void_(const std::exception_ptr& error) noexcept {
-    return Result<void>::withError(error);
-  }
-  
   // pragma MARK: std::optional<double>
   /**
    * Specialized version of `std::optional<double>`.
@@ -204,6 +160,201 @@ namespace margelo::nitro::nitrovoice::bridge::swift {
   Func_void_std__shared_ptr_ArrayBuffer__double create_Func_void_std__shared_ptr_ArrayBuffer__double(void* NON_NULL swiftClosureWrapper) noexcept;
   inline Func_void_std__shared_ptr_ArrayBuffer__double_Wrapper wrap_Func_void_std__shared_ptr_ArrayBuffer__double(Func_void_std__shared_ptr_ArrayBuffer__double value) noexcept {
     return Func_void_std__shared_ptr_ArrayBuffer__double_Wrapper(std::move(value));
+  }
+  
+  // pragma MARK: std::shared_ptr<HybridAudioSpec>
+  /**
+   * Specialized version of `std::shared_ptr<HybridAudioSpec>`.
+   */
+  using std__shared_ptr_HybridAudioSpec_ = std::shared_ptr<HybridAudioSpec>;
+  std::shared_ptr<HybridAudioSpec> create_std__shared_ptr_HybridAudioSpec_(void* NON_NULL swiftUnsafePointer) noexcept;
+  void* NON_NULL get_std__shared_ptr_HybridAudioSpec_(std__shared_ptr_HybridAudioSpec_ cppType);
+  
+  // pragma MARK: std::weak_ptr<HybridAudioSpec>
+  using std__weak_ptr_HybridAudioSpec_ = std::weak_ptr<HybridAudioSpec>;
+  inline std__weak_ptr_HybridAudioSpec_ weakify_std__shared_ptr_HybridAudioSpec_(const std::shared_ptr<HybridAudioSpec>& strong) noexcept { return strong; }
+  
+  // pragma MARK: Result<std::shared_ptr<Promise<void>>>
+  using Result_std__shared_ptr_Promise_void___ = Result<std::shared_ptr<Promise<void>>>;
+  inline Result_std__shared_ptr_Promise_void___ create_Result_std__shared_ptr_Promise_void___(const std::shared_ptr<Promise<void>>& value) noexcept {
+    return Result<std::shared_ptr<Promise<void>>>::withValue(value);
+  }
+  inline Result_std__shared_ptr_Promise_void___ create_Result_std__shared_ptr_Promise_void___(const std::exception_ptr& error) noexcept {
+    return Result<std::shared_ptr<Promise<void>>>::withError(error);
+  }
+  
+  // pragma MARK: Result<void>
+  using Result_void_ = Result<void>;
+  inline Result_void_ create_Result_void_() noexcept {
+    return Result<void>::withValue();
+  }
+  inline Result_void_ create_Result_void_(const std::exception_ptr& error) noexcept {
+    return Result<void>::withError(error);
+  }
+  
+  // pragma MARK: std::vector<std::string>
+  /**
+   * Specialized version of `std::vector<std::string>`.
+   */
+  using std__vector_std__string_ = std::vector<std::string>;
+  inline std::vector<std::string> create_std__vector_std__string_(size_t size) noexcept {
+    std::vector<std::string> vector;
+    vector.reserve(size);
+    return vector;
+  }
+  
+  // pragma MARK: std::shared_ptr<HybridFilesSpec>
+  /**
+   * Specialized version of `std::shared_ptr<HybridFilesSpec>`.
+   */
+  using std__shared_ptr_HybridFilesSpec_ = std::shared_ptr<HybridFilesSpec>;
+  std::shared_ptr<HybridFilesSpec> create_std__shared_ptr_HybridFilesSpec_(void* NON_NULL swiftUnsafePointer) noexcept;
+  void* NON_NULL get_std__shared_ptr_HybridFilesSpec_(std__shared_ptr_HybridFilesSpec_ cppType);
+  
+  // pragma MARK: std::weak_ptr<HybridFilesSpec>
+  using std__weak_ptr_HybridFilesSpec_ = std::weak_ptr<HybridFilesSpec>;
+  inline std__weak_ptr_HybridFilesSpec_ weakify_std__shared_ptr_HybridFilesSpec_(const std::shared_ptr<HybridFilesSpec>& strong) noexcept { return strong; }
+  
+  // pragma MARK: Result<std::vector<std::string>>
+  using Result_std__vector_std__string__ = Result<std::vector<std::string>>;
+  inline Result_std__vector_std__string__ create_Result_std__vector_std__string__(const std::vector<std::string>& value) noexcept {
+    return Result<std::vector<std::string>>::withValue(value);
+  }
+  inline Result_std__vector_std__string__ create_Result_std__vector_std__string__(const std::exception_ptr& error) noexcept {
+    return Result<std::vector<std::string>>::withError(error);
+  }
+  
+  // pragma MARK: Result<bool>
+  using Result_bool_ = Result<bool>;
+  inline Result_bool_ create_Result_bool_(bool value) noexcept {
+    return Result<bool>::withValue(std::move(value));
+  }
+  inline Result_bool_ create_Result_bool_(const std::exception_ptr& error) noexcept {
+    return Result<bool>::withError(error);
+  }
+  
+  // pragma MARK: std::optional<std::string>
+  /**
+   * Specialized version of `std::optional<std::string>`.
+   */
+  using std__optional_std__string_ = std::optional<std::string>;
+  inline std::optional<std::string> create_std__optional_std__string_(const std::string& value) noexcept {
+    return std::optional<std::string>(value);
+  }
+  inline bool has_value_std__optional_std__string_(const std::optional<std::string>& optional) noexcept {
+    return optional.has_value();
+  }
+  inline std::string get_std__optional_std__string_(const std::optional<std::string>& optional) noexcept {
+    return optional.value();
+  }
+  
+  // pragma MARK: std::optional<STTModelFiles>
+  /**
+   * Specialized version of `std::optional<STTModelFiles>`.
+   */
+  using std__optional_STTModelFiles_ = std::optional<STTModelFiles>;
+  inline std::optional<STTModelFiles> create_std__optional_STTModelFiles_(const STTModelFiles& value) noexcept {
+    return std::optional<STTModelFiles>(value);
+  }
+  inline bool has_value_std__optional_STTModelFiles_(const std::optional<STTModelFiles>& optional) noexcept {
+    return optional.has_value();
+  }
+  inline STTModelFiles get_std__optional_STTModelFiles_(const std::optional<STTModelFiles>& optional) noexcept {
+    return optional.value();
+  }
+  
+  // pragma MARK: std::optional<ExecutionProvider>
+  /**
+   * Specialized version of `std::optional<ExecutionProvider>`.
+   */
+  using std__optional_ExecutionProvider_ = std::optional<ExecutionProvider>;
+  inline std::optional<ExecutionProvider> create_std__optional_ExecutionProvider_(const ExecutionProvider& value) noexcept {
+    return std::optional<ExecutionProvider>(value);
+  }
+  inline bool has_value_std__optional_ExecutionProvider_(const std::optional<ExecutionProvider>& optional) noexcept {
+    return optional.has_value();
+  }
+  inline ExecutionProvider get_std__optional_ExecutionProvider_(const std::optional<ExecutionProvider>& optional) noexcept {
+    return optional.value();
+  }
+  
+  // pragma MARK: std::function<void(const std::string& /* text */)>
+  /**
+   * Specialized version of `std::function<void(const std::string&)>`.
+   */
+  using Func_void_std__string = std::function<void(const std::string& /* text */)>;
+  /**
+   * Wrapper class for a `std::function<void(const std::string& / * text * /)>`, this can be used from Swift.
+   */
+  class Func_void_std__string_Wrapper final {
+  public:
+    explicit Func_void_std__string_Wrapper(std::function<void(const std::string& /* text */)>&& func): _function(std::make_unique<std::function<void(const std::string& /* text */)>>(std::move(func))) {}
+    inline void call(std::string text) const noexcept {
+      _function->operator()(text);
+    }
+  private:
+    std::unique_ptr<std::function<void(const std::string& /* text */)>> _function;
+  } SWIFT_NONCOPYABLE;
+  Func_void_std__string create_Func_void_std__string(void* NON_NULL swiftClosureWrapper) noexcept;
+  inline Func_void_std__string_Wrapper wrap_Func_void_std__string(Func_void_std__string value) noexcept {
+    return Func_void_std__string_Wrapper(std::move(value));
+  }
+  
+  // pragma MARK: std::optional<VADModel>
+  /**
+   * Specialized version of `std::optional<VADModel>`.
+   */
+  using std__optional_VADModel_ = std::optional<VADModel>;
+  inline std::optional<VADModel> create_std__optional_VADModel_(const VADModel& value) noexcept {
+    return std::optional<VADModel>(value);
+  }
+  inline bool has_value_std__optional_VADModel_(const std::optional<VADModel>& optional) noexcept {
+    return optional.has_value();
+  }
+  inline VADModel get_std__optional_VADModel_(const std::optional<VADModel>& optional) noexcept {
+    return optional.value();
+  }
+  
+  // pragma MARK: std::shared_ptr<HybridSTTSpec>
+  /**
+   * Specialized version of `std::shared_ptr<HybridSTTSpec>`.
+   */
+  using std__shared_ptr_HybridSTTSpec_ = std::shared_ptr<HybridSTTSpec>;
+  std::shared_ptr<HybridSTTSpec> create_std__shared_ptr_HybridSTTSpec_(void* NON_NULL swiftUnsafePointer) noexcept;
+  void* NON_NULL get_std__shared_ptr_HybridSTTSpec_(std__shared_ptr_HybridSTTSpec_ cppType);
+  
+  // pragma MARK: std::weak_ptr<HybridSTTSpec>
+  using std__weak_ptr_HybridSTTSpec_ = std::weak_ptr<HybridSTTSpec>;
+  inline std__weak_ptr_HybridSTTSpec_ weakify_std__shared_ptr_HybridSTTSpec_(const std::shared_ptr<HybridSTTSpec>& strong) noexcept { return strong; }
+  
+  // pragma MARK: std::optional<bool>
+  /**
+   * Specialized version of `std::optional<bool>`.
+   */
+  using std__optional_bool_ = std::optional<bool>;
+  inline std::optional<bool> create_std__optional_bool_(const bool& value) noexcept {
+    return std::optional<bool>(value);
+  }
+  inline bool has_value_std__optional_bool_(const std::optional<bool>& optional) noexcept {
+    return optional.has_value();
+  }
+  inline bool get_std__optional_bool_(const std::optional<bool>& optional) noexcept {
+    return optional.value();
+  }
+  
+  // pragma MARK: std::optional<TTSModelFiles>
+  /**
+   * Specialized version of `std::optional<TTSModelFiles>`.
+   */
+  using std__optional_TTSModelFiles_ = std::optional<TTSModelFiles>;
+  inline std::optional<TTSModelFiles> create_std__optional_TTSModelFiles_(const TTSModelFiles& value) noexcept {
+    return std::optional<TTSModelFiles>(value);
+  }
+  inline bool has_value_std__optional_TTSModelFiles_(const std::optional<TTSModelFiles>& optional) noexcept {
+    return optional.has_value();
+  }
+  inline TTSModelFiles get_std__optional_TTSModelFiles_(const std::optional<TTSModelFiles>& optional) noexcept {
+    return optional.value();
   }
   
   // pragma MARK: std::shared_ptr<HybridTTSSpec>

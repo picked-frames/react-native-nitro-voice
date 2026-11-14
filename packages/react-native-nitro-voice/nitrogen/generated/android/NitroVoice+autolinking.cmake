@@ -33,10 +33,14 @@ target_sources(
   # Autolinking Setup
   ../nitrogen/generated/android/NitroVoiceOnLoad.cpp
   # Shared Nitrogen C++ sources
+  ../nitrogen/generated/shared/c++/HybridAudioSpec.cpp
+  ../nitrogen/generated/shared/c++/HybridFilesSpec.cpp
   ../nitrogen/generated/shared/c++/HybridSTTSpec.cpp
   ../nitrogen/generated/shared/c++/HybridTTSSpec.cpp
   ../nitrogen/generated/shared/c++/HybridVADSpec.cpp
   # Android-specific Nitrogen C++ sources
+  ../nitrogen/generated/android/c++/JHybridAudioSpec.cpp
+  ../nitrogen/generated/android/c++/JHybridFilesSpec.cpp
   ../nitrogen/generated/android/c++/JHybridSTTSpec.cpp
   ../nitrogen/generated/android/c++/JHybridTTSSpec.cpp
   ../nitrogen/generated/android/c++/JHybridVADSpec.cpp

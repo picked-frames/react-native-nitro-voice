@@ -17,16 +17,36 @@ public extension STTModelType {
    */
   init?(fromString string: String) {
     switch string {
-      case "whisper":
-        self = .whisper
       case "transducer":
         self = .transducer
+      case "nemo_transducer":
+        self = .nemoTransducer
       case "paraformer":
         self = .paraformer
+      case "whisper":
+        self = .whisper
       case "nemo_ctc":
         self = .nemoCtc
       case "sense_voice":
         self = .senseVoice
+      case "zipformer2_ctc":
+        self = .zipformer2Ctc
+      case "tone_ctc":
+        self = .toneCtc
+      case "zipformer_ctc":
+        self = .zipformerCtc
+      case "wenet_ctc":
+        self = .wenetCtc
+      case "dolphin":
+        self = .dolphin
+      case "omnilingual":
+        self = .omnilingual
+      case "medasr":
+        self = .medasr
+      case "fire_red_asr_ctc":
+        self = .fireRedAsrCtc
+      case "telespeech_ctc":
+        self = .telespeechCtc
       default:
         return nil
     }
@@ -37,16 +57,36 @@ public extension STTModelType {
    */
   var stringValue: String {
     switch self {
-      case .whisper:
-        return "whisper"
       case .transducer:
         return "transducer"
+      case .nemoTransducer:
+        return "nemo_transducer"
       case .paraformer:
         return "paraformer"
+      case .whisper:
+        return "whisper"
       case .nemoCtc:
         return "nemo_ctc"
       case .senseVoice:
         return "sense_voice"
+      case .zipformer2Ctc:
+        return "zipformer2_ctc"
+      case .toneCtc:
+        return "tone_ctc"
+      case .zipformerCtc:
+        return "zipformer_ctc"
+      case .wenetCtc:
+        return "wenet_ctc"
+      case .dolphin:
+        return "dolphin"
+      case .omnilingual:
+        return "omnilingual"
+      case .medasr:
+        return "medasr"
+      case .fireRedAsrCtc:
+        return "fire_red_asr_ctc"
+      case .telespeechCtc:
+        return "telespeech_ctc"
     }
   }
 }

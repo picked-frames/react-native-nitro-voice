@@ -10,6 +10,7 @@ package com.margelo.nitro.nitrovoice
 import androidx.annotation.Keep
 import com.facebook.jni.HybridData
 import com.facebook.proguard.annotations.DoNotStrip
+import dalvik.annotation.optimization.FastNative
 import com.margelo.nitro.core.Promise
 import com.margelo.nitro.core.ArrayBuffer
 import com.margelo.nitro.core.HybridObject
@@ -27,7 +28,9 @@ import com.margelo.nitro.core.HybridObject
 )
 abstract class HybridVADSpec: HybridObject() {
   // Properties
-  
+  @get:DoNotStrip
+  @get:Keep
+  abstract val windowSize: Double
 
   // Methods
   @DoNotStrip
@@ -65,6 +68,7 @@ abstract class HybridVADSpec: HybridObject() {
   @Keep
   protected open class CxxPart(javaPart: HybridVADSpec): HybridObject.CxxPart(javaPart) {
     // C++ JHybridVADSpec::CxxPart::initHybrid(...)
+    @FastNative
     external override fun initHybrid(): HybridData
   }
   override fun createCxxPart(): CxxPart {

@@ -8,6 +8,8 @@
 #include "NitroVoice-Swift-Cxx-Bridge.hpp"
 
 // Include C++ implementation defined types
+#include "HybridAudioSpecSwift.hpp"
+#include "HybridFilesSpecSwift.hpp"
 #include "HybridSTTSpecSwift.hpp"
 #include "HybridTTSSpecSwift.hpp"
 #include "HybridVADSpecSwift.hpp"
@@ -32,6 +34,46 @@ namespace margelo::nitro::nitrovoice::bridge::swift {
     };
   }
   
+  // pragma MARK: std::function<void(const std::shared_ptr<ArrayBuffer>& /* samples */, double /* sampleRate */)>
+  Func_void_std__shared_ptr_ArrayBuffer__double create_Func_void_std__shared_ptr_ArrayBuffer__double(void* NON_NULL swiftClosureWrapper) noexcept {
+    auto swiftClosure = NitroVoice::Func_void_std__shared_ptr_ArrayBuffer__double::fromUnsafe(swiftClosureWrapper);
+    return [swiftClosure = std::move(swiftClosure)](const std::shared_ptr<ArrayBuffer>& samples, double sampleRate) mutable -> void {
+      swiftClosure.call(ArrayBufferHolder(samples), sampleRate);
+    };
+  }
+  
+  // pragma MARK: std::shared_ptr<HybridAudioSpec>
+  std::shared_ptr<HybridAudioSpec> create_std__shared_ptr_HybridAudioSpec_(void* NON_NULL swiftUnsafePointer) noexcept {
+    NitroVoice::HybridAudioSpec_cxx swiftPart = NitroVoice::HybridAudioSpec_cxx::fromUnsafe(swiftUnsafePointer);
+    return std::make_shared<margelo::nitro::nitrovoice::HybridAudioSpecSwift>(swiftPart);
+  }
+  void* NON_NULL get_std__shared_ptr_HybridAudioSpec_(std__shared_ptr_HybridAudioSpec_ cppType) {
+    std::shared_ptr<margelo::nitro::nitrovoice::HybridAudioSpecSwift> swiftWrapper = std::dynamic_pointer_cast<margelo::nitro::nitrovoice::HybridAudioSpecSwift>(cppType);
+    #ifdef NITRO_DEBUG
+    if (swiftWrapper == nullptr) [[unlikely]] {
+      throw std::runtime_error("Class \"HybridAudioSpec\" is not implemented in Swift!");
+    }
+    #endif
+    NitroVoice::HybridAudioSpec_cxx& swiftPart = swiftWrapper->getSwiftPart();
+    return swiftPart.toUnsafe();
+  }
+  
+  // pragma MARK: std::shared_ptr<HybridFilesSpec>
+  std::shared_ptr<HybridFilesSpec> create_std__shared_ptr_HybridFilesSpec_(void* NON_NULL swiftUnsafePointer) noexcept {
+    NitroVoice::HybridFilesSpec_cxx swiftPart = NitroVoice::HybridFilesSpec_cxx::fromUnsafe(swiftUnsafePointer);
+    return std::make_shared<margelo::nitro::nitrovoice::HybridFilesSpecSwift>(swiftPart);
+  }
+  void* NON_NULL get_std__shared_ptr_HybridFilesSpec_(std__shared_ptr_HybridFilesSpec_ cppType) {
+    std::shared_ptr<margelo::nitro::nitrovoice::HybridFilesSpecSwift> swiftWrapper = std::dynamic_pointer_cast<margelo::nitro::nitrovoice::HybridFilesSpecSwift>(cppType);
+    #ifdef NITRO_DEBUG
+    if (swiftWrapper == nullptr) [[unlikely]] {
+      throw std::runtime_error("Class \"HybridFilesSpec\" is not implemented in Swift!");
+    }
+    #endif
+    NitroVoice::HybridFilesSpec_cxx& swiftPart = swiftWrapper->getSwiftPart();
+    return swiftPart.toUnsafe();
+  }
+  
   // pragma MARK: std::function<void(const std::string& /* text */)>
   Func_void_std__string create_Func_void_std__string(void* NON_NULL swiftClosureWrapper) noexcept {
     auto swiftClosure = NitroVoice::Func_void_std__string::fromUnsafe(swiftClosureWrapper);
@@ -54,14 +96,6 @@ namespace margelo::nitro::nitrovoice::bridge::swift {
     #endif
     NitroVoice::HybridSTTSpec_cxx& swiftPart = swiftWrapper->getSwiftPart();
     return swiftPart.toUnsafe();
-  }
-  
-  // pragma MARK: std::function<void(const std::shared_ptr<ArrayBuffer>& /* samples */, double /* sampleRate */)>
-  Func_void_std__shared_ptr_ArrayBuffer__double create_Func_void_std__shared_ptr_ArrayBuffer__double(void* NON_NULL swiftClosureWrapper) noexcept {
-    auto swiftClosure = NitroVoice::Func_void_std__shared_ptr_ArrayBuffer__double::fromUnsafe(swiftClosureWrapper);
-    return [swiftClosure = std::move(swiftClosure)](const std::shared_ptr<ArrayBuffer>& samples, double sampleRate) mutable -> void {
-      swiftClosure.call(ArrayBufferHolder(samples), sampleRate);
-    };
   }
   
   // pragma MARK: std::shared_ptr<HybridTTSSpec>

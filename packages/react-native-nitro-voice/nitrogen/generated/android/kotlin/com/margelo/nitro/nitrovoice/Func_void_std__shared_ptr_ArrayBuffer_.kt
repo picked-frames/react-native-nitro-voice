@@ -10,7 +10,6 @@ package com.margelo.nitro.nitrovoice
 import androidx.annotation.Keep
 import com.facebook.jni.HybridData
 import com.facebook.proguard.annotations.DoNotStrip
-import dalvik.annotation.optimization.FastNative
 import com.margelo.nitro.core.ArrayBuffer
 
 /**
@@ -59,7 +58,6 @@ class Func_void_std__shared_ptr_ArrayBuffer__cxx: Func_void_std__shared_ptr_Arra
   override fun invoke(audio: ArrayBuffer): Unit
     = invoke_cxx(audio)
 
-  @FastNative
   private external fun invoke_cxx(audio: ArrayBuffer): Unit
 }
 

@@ -56,7 +56,7 @@ namespace margelo::nitro::nitrovoice {
   public:
     // Methods
     std::shared_ptr<Promise<void>> initialize(const TTSConfig& config) override;
-    std::shared_ptr<Promise<void>> speak(const std::string& text, const std::function<void(const std::shared_ptr<ArrayBuffer>& /* samples */, double /* sampleRate */)>& onAudioChunk, const std::function<void()>& onComplete) override;
+    std::shared_ptr<Promise<void>> speak(const std::string& text, const std::function<void(const std::shared_ptr<ArrayBuffer>& /* samples */, double /* sampleRate */)>& onAudioChunk, const std::function<void()>& onGenerated, const std::function<void()>& onDone) override;
     std::shared_ptr<Promise<void>> stop() override;
     std::shared_ptr<Promise<void>> destroy() override;
 

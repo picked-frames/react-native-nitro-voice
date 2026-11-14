@@ -18,8 +18,14 @@ public extension VADConfig {
   /**
    * Create a new instance of `VADConfig`.
    */
-  init(modelPath: String, threshold: Double?, minSilenceDuration: Double?, minSpeechDuration: Double?) {
-    self.init(std.string(modelPath), { () -> bridge.std__optional_double_ in
+  init(modelPath: String, model: VADModel?, threshold: Double?, minSilenceDuration: Double?, minSpeechDuration: Double?, maxSpeechDuration: Double?, provider: ExecutionProvider?, numThreads: Double?) {
+    self.init(std.string(modelPath), { () -> bridge.std__optional_VADModel_ in
+      if let __unwrappedValue = model {
+        return bridge.create_std__optional_VADModel_(__unwrappedValue)
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_double_ in
       if let __unwrappedValue = threshold {
         return bridge.create_std__optional_double_(__unwrappedValue)
       } else {
@@ -37,12 +43,35 @@ public extension VADConfig {
       } else {
         return .init()
       }
+    }(), { () -> bridge.std__optional_double_ in
+      if let __unwrappedValue = maxSpeechDuration {
+        return bridge.create_std__optional_double_(__unwrappedValue)
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_ExecutionProvider_ in
+      if let __unwrappedValue = provider {
+        return bridge.create_std__optional_ExecutionProvider_(__unwrappedValue)
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_double_ in
+      if let __unwrappedValue = numThreads {
+        return bridge.create_std__optional_double_(__unwrappedValue)
+      } else {
+        return .init()
+      }
     }())
   }
 
   @inline(__always)
   var modelPath: String {
     return String(self.__modelPath)
+  }
+  
+  @inline(__always)
+  var model: VADModel? {
+    return self.__model.value
   }
   
   @inline(__always)
@@ -74,6 +103,35 @@ public extension VADConfig {
     return { () -> Double? in
       if bridge.has_value_std__optional_double_(self.__minSpeechDuration) {
         let __unwrapped = bridge.get_std__optional_double_(self.__minSpeechDuration)
+        return __unwrapped
+      } else {
+        return nil
+      }
+    }()
+  }
+  
+  @inline(__always)
+  var maxSpeechDuration: Double? {
+    return { () -> Double? in
+      if bridge.has_value_std__optional_double_(self.__maxSpeechDuration) {
+        let __unwrapped = bridge.get_std__optional_double_(self.__maxSpeechDuration)
+        return __unwrapped
+      } else {
+        return nil
+      }
+    }()
+  }
+  
+  @inline(__always)
+  var provider: ExecutionProvider? {
+    return self.__provider.value
+  }
+  
+  @inline(__always)
+  var numThreads: Double? {
+    return { () -> Double? in
+      if bridge.has_value_std__optional_double_(self.__numThreads) {
+        let __unwrapped = bridge.get_std__optional_double_(self.__numThreads)
         return __unwrapped
       } else {
         return nil
