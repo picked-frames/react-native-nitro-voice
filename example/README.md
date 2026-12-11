@@ -11,10 +11,12 @@ cp .env.sample .env
 # then edit .env and set EXPO_PUBLIC_R2_BASE_URL
 ```
 
-The bucket holds upstream sherpa-onnx bundles repacked as `.zip`, plus the
-shared English TTS lexicon. `scripts/stage-models.sh` builds its contents from
-the upstream releases into `.r2-staging/bucket/`; upload that directory's
-contents to the bucket root. To try a staged copy without uploading it:
+The bucket holds upstream sherpa-onnx bundles repacked as `.zip`, the shared
+English TTS lexicon, a small LLM for the Assistant, a `NOTICE.md` with each
+file's source and licence, and `catalog.json`, which the app prefers over its
+bundled catalog. `scripts/stage-models.sh` builds all of it from the upstream
+releases into `.r2-staging/bucket/`, and `scripts/upload-models.sh` uploads
+it with rclone. To try a staged copy without uploading it:
 
 ```bash
 (cd .r2-staging/bucket && python3 -m http.server 8787)

@@ -37,7 +37,17 @@ export async function refreshCatalog(baseUrl: string | undefined): Promise<void>
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const remote = (await res.json()) as Catalog
     if (!remote?.models?.length) throw new Error('manifest had no models')
-    catalog = remote
+    // The bucket's catalog names files by path (/models/…), so it works from
+    // any base: the bucket, or a local copy of it.
+    const resolve = (url: string) => (/^https?:\/\//i.test(url) ? url : `${baseUrl}${url}`)
+    catalog = {
+      ...remote,
+      models: remote.models.map((m) => ({
+        ...m,
+        download: { ...m.download, url: resolve(m.download.url) },
+        extras: m.extras?.map((e) => ({ ...e, url: resolve(e.url) })),
+      })),
+    }
     log.info('catalog', `loaded ${remote.models.length} models (v${remote.version}, ${remote.updated})`)
     emit()
   } catch (e) {

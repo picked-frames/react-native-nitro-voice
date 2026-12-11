@@ -8,7 +8,7 @@
  * module constant so they update when the system appearance changes.
  */
 import { useMemo } from 'react'
-import { Platform, useColorScheme, type TextStyle } from 'react-native'
+import { Dimensions, Platform, useColorScheme, type TextStyle } from 'react-native'
 
 export type Colors = {
   /** Screen background (systemGroupedBackground). */
@@ -71,6 +71,14 @@ export const s = {
   xxl: 32,
 } as const
 
+/**
+ * The screen's side margin, shared by cards, loose text and the native large
+ * title. UIKit puts that title at the system layout margin, which is 20 pt on
+ * the wider iPhones (Plus/Max) and 16 pt on the rest, so content follows the
+ * same rule to stay level with it. The app is portrait-only, so this is fixed.
+ */
+export const margin = Platform.OS === 'ios' && Dimensions.get('window').width >= 414 ? 20 : 16
+
 export const radius = {
   sm: 6,
   md: 10,
@@ -86,13 +94,6 @@ export const mono = Platform.select({
 
 function typography(c: Colors) {
   return {
-    /** A screen's title, at the size of the platform's large title. */
-    largeTitle: { fontSize: Platform.OS === 'ios' ? 34 : 30, fontWeight: '700', color: c.text } as TextStyle,
-    /** The navigation bar's own title, matched so a custom one looks native. */
-    barTitle: Platform.select<TextStyle>({
-      ios: { fontSize: 17, fontWeight: '600', color: c.text },
-      default: { fontSize: 20, fontWeight: '500', color: c.text },
-    }),
     title: { fontSize: 22, fontWeight: '600', color: c.text } as TextStyle,
     heading: { fontSize: 17, fontWeight: '600', color: c.text } as TextStyle,
     body: { fontSize: 17, color: c.text } as TextStyle,

@@ -68,7 +68,7 @@ export function ModelsScreen() {
         if (models.length === 0) return null
         return (
           <View key={kind} style={{ gap: s.sm }}>
-            <View style={{ paddingTop: s.sm, paddingHorizontal: s.lg }}>
+            <View style={{ paddingTop: s.sm }}>
               <Label>{title}</Label>
               <Faint>{blurb}</Faint>
             </View>

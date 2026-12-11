@@ -254,8 +254,14 @@ export function Stat({ label, value, tone }: { label: string; value: string; ton
   const { type } = useAppTheme()
   return (
     <Row style={{ paddingVertical: 4, gap: s.md }}>
-      <Text style={[type.body, { flex: 1 }]}>{label}</Text>
-      <Text style={[type.metric, tone ? { color: tone } : null]} numberOfLines={1}>
+      <Text style={type.body}>{label}</Text>
+      {/* The value gives way, not the label: long filenames truncate in the
+          middle so the role and the extension both stay readable. */}
+      <Text
+        style={[type.metric, { flexShrink: 1, marginLeft: 'auto', textAlign: 'right' }, tone ? { color: tone } : null]}
+        numberOfLines={1}
+        ellipsizeMode="middle"
+      >
         {value}
       </Text>
     </Row>

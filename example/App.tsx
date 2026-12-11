@@ -1,12 +1,11 @@
 import React, { useEffect, useMemo } from 'react'
-import { Animated, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native'
+import { Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native'
 import { DarkTheme, DefaultTheme, NavigationContainer, type Theme } from '@react-navigation/native'
 import {
   createNativeStackNavigator,
   type NativeStackScreenProps,
 } from '@react-navigation/native-stack'
-import { makeStyles, radius, s, useAppTheme } from './src/theme'
-import { PageTitleProvider, useCollapsingTitle } from './src/components/Screen'
+import { makeStyles, margin, radius, s, useAppTheme } from './src/theme'
 import { loadSettings } from './src/lib/settings'
 import { log } from './src/lib/log'
 import { refreshCatalog, scanInstalled } from './src/catalog/modelStore'
@@ -39,7 +38,11 @@ type Section = {
   component: React.ComponentType
 }
 
-/** Home is a grouped list, like Settings. Titles here are also the header titles. */
+/**
+ * Home is a grouped list, like Settings. Titles here are also the header
+ * titles, so keep each under about 340pt in 34pt bold: wider ones truncate
+ * as an iOS large title on a 375pt-wide phone.
+ */
 const GROUPS: { header: string; rows: Section[] }[] = [
   {
     header: 'Demo',
@@ -57,21 +60,21 @@ const GROUPS: { header: string; rows: Section[] }[] = [
     rows: [
       {
         route: 'SttStreaming',
-        title: 'Streaming Speech to Text',
+        title: 'Live Speech to Text',
         blurb: 'Partial results as you talk.',
         component: SttStreamingScreen,
       },
       {
         route: 'SttVad',
-        title: 'VAD-Gated Speech to Text',
+        title: 'VAD Speech to Text',
         blurb: 'Transcribe each utterance after a pause.',
         component: SttVadScreen,
       },
       { route: 'Tts', title: 'Text to Speech', blurb: 'Streaming synthesis and playback.', component: TtsScreen },
       {
         route: 'Vad',
-        title: 'Voice Activity Detection',
-        blurb: 'Speech boundaries, Silero and TEN.',
+        title: 'Voice Activity',
+        blurb: 'Where speech starts and stops.',
         component: VadScreen,
       },
       {
@@ -123,11 +126,9 @@ export default function App() {
     <NavigationContainer theme={navTheme}>
       <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
       <Stack.Navigator
-        // Screens draw their own title, level with their content (see useCollapsingTitle).
-        screenLayout={({ children, options }) => (
-          <PageTitleProvider value={options.title ?? ''}>{children}</PageTitleProvider>
-        )}
         screenOptions={{
+          headerLargeTitle: Platform.OS === 'ios',
+          headerLargeTitleShadowVisible: false,
           headerShadowVisible: false,
           contentStyle: { backgroundColor: c.bg },
         }}
@@ -144,16 +145,13 @@ export default function App() {
 function Home({ navigation }: NativeStackScreenProps<RootStack, 'Home'>) {
   const { c, type } = useAppTheme()
   const st = useSt()
-  const { heading, scrollProps } = useCollapsingTitle()
 
   return (
-    <Animated.ScrollView
-      {...scrollProps}
+    <ScrollView
       style={{ flex: 1, backgroundColor: c.bg }}
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ padding: s.lg, paddingTop: s.sm, paddingBottom: s.xxl }}
+      contentContainerStyle={{ paddingHorizontal: margin, paddingTop: s.sm, paddingBottom: s.xxl }}
     >
-      {heading}
       <Text style={[type.faint, st.intro]}>
         Offline speech for React Native. Everything here runs on this device.
       </Text>
@@ -181,14 +179,14 @@ function Home({ navigation }: NativeStackScreenProps<RootStack, 'Home'>) {
           </View>
         </View>
       ))}
-    </Animated.ScrollView>
+    </ScrollView>
   )
 }
 
 const useSt = makeStyles((c) =>
   StyleSheet.create({
-    intro: { paddingHorizontal: s.lg, marginTop: s.xs, marginBottom: s.lg },
-    groupHeader: { paddingHorizontal: s.lg, marginBottom: s.xs },
+    intro: { marginBottom: s.lg },
+    groupHeader: { marginBottom: s.xs },
     group: { backgroundColor: c.surface, borderRadius: radius.lg, overflow: 'hidden' },
     row: { paddingLeft: s.lg },
     rowInner: {

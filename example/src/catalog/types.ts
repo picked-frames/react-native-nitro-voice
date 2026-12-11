@@ -10,7 +10,8 @@ export type ModelKind = 'stt' | 'tts' | 'vad' | 'llm'
  * an integration test for that resolver rather than a way to dodge it. Archives
  * are repacked from .tar.bz2 to .zip because React Native can't read bz2
  * without another native dependency, and `espeak-ng-data` is dropped because
- * sherpa-onnx 2.x ignores it (it is also GPL-3.0). Nothing else changes — see
+ * sherpa-onnx 2.x ignores it (it is also GPL-3.0). A licence file is added
+ * where upstream ships none. Nothing else changes — see
  * `scripts/stage-models.sh`.
  */
 export interface CatalogModel {

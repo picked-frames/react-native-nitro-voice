@@ -7,7 +7,9 @@ const R2 = process.env.EXPO_PUBLIC_R2_BASE_URL ?? ''
  * says it was built from CMUDict and `en_list`, which is espeak-ng's
  * (GPL-3.0-or-later) English dictionary: the multi-word entries copy it word
  * for word, and the pronunciations are espeak-ng's. Upstream publishes no
- * licence for it.
+ * licence for it, so the bucket hosts it under GPL-3.0-or-later (see
+ * scripts/bucket-NOTICE.md) until a lexicon with clear terms exists. It is
+ * data read at run time, not linked.
  */
 const LEXICON_EN_US = {
   url: `${R2}/models/lexicon-en-us.txt`,
@@ -24,7 +26,7 @@ const LEXICON_EN_US = {
  */
 export const defaultCatalog: Catalog = {
   version: 1,
-  updated: '2026-11-14',
+  updated: '2026-12-10',
   models: [
     // ── STT: streaming ──────────────────────────────────────────────────────
     {
@@ -34,7 +36,7 @@ export const defaultCatalog: Catalog = {
       label: 'Zipformer streaming (en)',
       languages: ['en'],
       streaming: true,
-      sizeBytes: 301_194_025,
+      sizeBytes: 301_198_156,
       license: 'Apache-2.0',
       download: { form: 'archive', url: `${R2}/models/sherpa-onnx-streaming-zipformer-en-2023-06-26.zip`, stripRoot: true },
       upstream:
@@ -63,7 +65,7 @@ export const defaultCatalog: Catalog = {
       label: 'Whisper tiny.en (int8)',
       languages: ['en'],
       streaming: false,
-      sizeBytes: 152_602_275,
+      sizeBytes: 152_603_045,
       license: 'MIT',
       download: { form: 'archive', url: `${R2}/models/sherpa-onnx-whisper-tiny.en.zip`, stripRoot: true },
       upstream:
@@ -77,7 +79,7 @@ export const defaultCatalog: Catalog = {
       label: 'SenseVoice (multilingual, int8)',
       languages: ['zh', 'en', 'ja', 'ko', 'yue'],
       streaming: false,
-      sizeBytes: 164_537_528,
+      sizeBytes: 164_540_292,
       // A fine-tune of SenseVoiceSmall (FunASR model licence, which covers
       // fine-tunes) on WenetSpeech-Yue, which is CC BY-NC 4.0.
       license: 'FunASR Model License; trained on CC BY-NC data',
@@ -103,20 +105,6 @@ export const defaultCatalog: Catalog = {
       notes: 'The smallest voice — the quickest way to check TTS works at all.',
     },
     {
-      id: 'vits-piper-en-amy-low',
-      kind: 'tts',
-      type: 'vits',
-      label: 'Piper / VITS — Amy (en_US, low)',
-      languages: ['en'],
-      sizeBytes: 58_263_543 + LEXICON_EN_US.sizeBytes,
-      // Fine-tuned from Piper's Ryan voice, whose dataset is CC BY-NC-SA 4.0.
-      license: 'CC BY-SA 4.0; base voice CC BY-NC-SA 4.0',
-      download: { form: 'archive', url: `${R2}/models/vits-piper-en_US-amy-low.zip`, stripRoot: true },
-      extras: [LEXICON_EN_US],
-      upstream: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-amy-low.tar.bz2',
-      notes: 'Small and fast — the one to use when checking time-to-first-audio.',
-    },
-    {
       id: 'kokoro-en-v0_19',
       kind: 'tts',
       type: 'kokoro',
@@ -130,6 +118,8 @@ export const defaultCatalog: Catalog = {
       notes: 'Highest quality here, and by far the largest.',
     },
     // ── VAD ─────────────────────────────────────────────────────────────────
+    // TEN VAD isn't offered: its licence forbids passing the weights on to
+    // other developers, which hosting them for this app would do.
     {
       id: 'silero-vad',
       kind: 'vad',
@@ -141,16 +131,17 @@ export const defaultCatalog: Catalog = {
       upstream: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx',
       notes: '512-sample window — one decision every 32 ms.',
     },
+    // ── LLM ─────────────────────────────────────────────────────────────────
     {
-      id: 'ten-vad',
-      kind: 'vad',
-      type: 'ten',
-      label: 'TEN VAD',
-      sizeBytes: 332_211,
-      license: 'Apache-2.0 + Agora conditions — no redistribution to developers',
-      download: { form: 'file', url: `${R2}/models/ten-vad.onnx`, as: 'ten-vad.onnx' },
-      upstream: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx',
-      notes: '256-sample window — twice the endpoint resolution of Silero.',
+      id: 'qwen3-0.6b-q4_k_m',
+      kind: 'llm',
+      label: 'Qwen3 0.6B (Q4_K_M)',
+      sizeBytes: 396_705_472,
+      license: 'Apache-2.0',
+      download: { form: 'file', url: `${R2}/models/Qwen3-0.6B-Q4_K_M.gguf`, as: 'Qwen3-0.6B-Q4_K_M.gguf' },
+      upstream:
+        'https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf',
+      notes: 'For the Assistant, via llama.rn. A thinking model: turn thinking off (enable_thinking: false) or each reply starts with a long <think> block.',
     },
   ],
 }

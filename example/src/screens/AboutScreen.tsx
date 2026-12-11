@@ -31,14 +31,15 @@ export function AboutScreen() {
             <Text style={type.body}>No GPL code is linked</Text>
             <Faint>
               sherpa-onnx 2.x removed espeak-ng, so TTS voices read text through a word-to-phoneme lexicon
-              instead. Words missing from the lexicon are skipped.
+              instead. Words missing from the lexicon are skipped. The shared English lexicon appears to be
+              derived from espeak-ng's dictionary, so it is downloaded as data under GPL-3.0-or-later.
             </Faint>
           </View>
           <View>
             <Text style={type.body}>TEN VAD has extra conditions</Text>
             <Faint>
-              Apache-2.0 plus an Agora non-compete and a single-application deployment clause. This app does
-              not bundle the weights — you download them yourself.
+              Apache-2.0 plus an Agora non-compete and a single-application deployment clause, which is why
+              this app doesn't offer it. The library supports it if you supply the weights yourself.
             </Faint>
           </View>
           <View>
