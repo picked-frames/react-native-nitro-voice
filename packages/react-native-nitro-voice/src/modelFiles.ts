@@ -78,7 +78,6 @@ function pickTokens(names: string[]): string | undefined {
 }
 
 const MULTI_FILE_STT: STTModelType[] = ['transducer', 'nemo_transducer']
-const ENCODER_DECODER_STT: STTModelType[] = ['whisper', 'paraformer']
 
 /** Resolve STT model filenames by inspecting `modelDir`. */
 export function resolveSTTFiles(
@@ -93,11 +92,21 @@ export function resolveSTTFiles(
     out.encoder = pick(names, has('encoder'), true)
     out.decoder = pick(names, has('decoder'), false)
     out.joiner = pick(names, has('joiner'), true)
-  } else if (ENCODER_DECODER_STT.includes(type)) {
+  } else if (type === 'whisper') {
     out.encoder = pick(names, has('encoder'), true)
     out.decoder = pick(names, has('decoder'), false)
-    // Offline paraformer is a single file; streaming paraformer is a pair.
-    out.model = pick(names, isStandaloneModel, true)
+  } else if (type === 'paraformer') {
+    // Streaming paraformer is an encoder/decoder pair; offline is one file.
+    // Only report the roles this bundle uses, so the other form's files
+    // don't show up as missing.
+    const encoder = pick(names, has('encoder'), true)
+    const decoder = pick(names, has('decoder'), false)
+    if (encoder || decoder) {
+      out.encoder = encoder
+      out.decoder = decoder
+    } else {
+      out.model = pick(names, isStandaloneModel, true)
+    }
   } else {
     out.model = pick(names, isStandaloneModel, true)
   }
