@@ -228,6 +228,30 @@ PODS:
   - hermes-engine (250829098.0.14):
     - hermes-engine/Pre-built (= 250829098.0.14)
   - hermes-engine/Pre-built (250829098.0.14)
+  - llama-rn (0.13.0):
+    - hermes-engine
+    - RCTRequired
+    - RCTTypeSafety
+    - React
+    - React-callinvoker
+    - React-Core
+    - React-Core-prebuilt
+    - React-debug
+    - React-Fabric
+    - React-featureflags
+    - React-graphics
+    - React-ImageManager
+    - React-jsi
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/bridging
+    - ReactCommon/turbomodule/core
+    - ReactNativeDependencies
+    - Yoga
   - NitroModules (0.36.5):
     - hermes-engine
     - RCTRequired
@@ -2310,6 +2334,7 @@ DEPENDENCIES:
   - EXUpdatesInterface (from `../../node_modules/expo-updates-interface/ios`)
   - FBLazyVector (from `../../node_modules/react-native/Libraries/FBLazyVector`)
   - hermes-engine (from `../../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
+  - llama-rn (from `../../node_modules/llama.rn`)
   - NitroModules (from `../../node_modules/react-native-nitro-modules`)
   - NitroVoice (from `../../packages/react-native-nitro-voice`)
   - RCTDeprecation (from `../../node_modules/react-native/ReactApple/Libraries/RCTFoundation/RCTDeprecation`)
@@ -2442,6 +2467,8 @@ EXTERNAL SOURCES:
   hermes-engine:
     :podspec: "../../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec"
     :tag: hermes-v250829098.0.14
+  llama-rn:
+    :path: "../../node_modules/llama.rn"
   NitroModules:
     :path: "../../node_modules/react-native-nitro-modules"
   NitroVoice:
@@ -2629,6 +2656,7 @@ SPEC CHECKSUMS:
   EXUpdatesInterface: 92d2aa5194b6fb93ca8ab749db75665cb28b2e60
   FBLazyVector: b3e7ad108f0d882e30445c5527d774e3fd432f3d
   hermes-engine: 1ad67f535e7a15d5780fb42a4b8efdfe66731ec8
+  llama-rn: 6fe4912369a04b00b820913a7a5fc427e924c6af
   NitroModules: 452230d9b63c6c3f59dd97eeaa27ec3449271d4a
   NitroVoice: 3b26825ea132156229be05c541f7221e782739ad
   RCTDeprecation: 2a74a2c57675e64419bd89078efde81f7c1de90b
@@ -2713,6 +2741,6 @@ SPEC CHECKSUMS:
   SSZipArchive: c69881e8ac5521f0e622291387add5f60f30f3c4
   Yoga: fe50ab299e578f397fef753cf309c6703a4db29b
 
-PODFILE CHECKSUM: 8b19a6192db4ba084b1beb4e4e2ed0e77a89cce3
+PODFILE CHECKSUM: aa64084a98fc8b81481654aa4249aabd8c868a2c
 
 COCOAPODS: 1.16.2

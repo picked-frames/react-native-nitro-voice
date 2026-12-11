@@ -41,6 +41,17 @@ npx expo run:ios       # or: npx expo run:android
 
 After the first native build, `npm start` gives you fast JS reloads on the dev client.
 
+## The Assistant
+
+The Assistant screen runs the whole loop on device: VAD-gated speech to text,
+a reply from a local LLM through [llama.rn](https://github.com/mybigday/llama.rn),
+then text to speech. Download **Qwen3 0.6B** on the Models screen and pick it
+on the Assistant screen; with no language model picked, replies just echo what
+was heard, which is enough to test the loop. Thinking is turned off, since
+Qwen3 otherwise spends hundreds of tokens in a `<think>` block before it
+answers. llama.rn's `npm install` step downloads its prebuilt native libraries
+from its GitHub release and checks them against SHA-256 hashes.
+
 ## Testing without a microphone
 
 The streaming STT, VAD-gated STT, VAD and Assistant screens have a **Use test

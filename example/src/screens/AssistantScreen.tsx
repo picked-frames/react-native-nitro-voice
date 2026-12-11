@@ -6,26 +6,29 @@ import { Screen } from '../components/Screen'
 import { Diagnostics } from '../components/Diagnostics'
 import { ErrorCard } from '../components/ErrorCard'
 import { AudioSourcePicker } from '../components/AudioSourcePicker'
-import { Badge, Button, Card, Faint, Label, Row, Stat } from '../components/ui'
+import { Badge, Button, Card, Faint, Label, Picker, Row, Stat } from '../components/ui'
 import { s, useAppTheme } from '../theme'
 import { ms } from '../lib/format'
+import { LocalChat } from '../lib/llm'
 import { log } from '../lib/log'
 import { ensureMicPermission } from '../lib/permissions'
-import { useSettings } from '../lib/settings'
+import { setSetting, useSettings } from '../lib/settings'
 import { feedProgressLabel, testAudioById, useTestFeed, type ClipId } from '../lib/testAudio'
-import { modelById, readyPath, useModelStates } from '../catalog/modelStore'
+import { modelById, modelsOfKind, readyPath, useModelStates } from '../catalog/modelStore'
 
 const SCOPE = 'assistant'
 
 type Turn = { role: 'user' | 'assistant'; text: string; at: number }
 
 /**
- * The full loop: listen → (think) → speak → listen again.
+ * The full loop: listen → think → speak → listen again.
  *
- * The LLM slot is deliberately a stub for now. Everything around it is the part
- * that needs proving: closing the microphone for the length of a reply, and
- * reopening it on `onDone` rather than `onGenerated`. Leave it open, or reopen
- * it on `onGenerated`, and the assistant transcribes its own voice.
+ * Thinking is a local LLM through llama.rn when one is downloaded, and an echo
+ * when not, so the loop can be tested without a 400 MB download. The part that
+ * needs proving either way is closing the microphone for the length of a
+ * reply, and reopening it on `onDone` rather than `onGenerated`. Leave it
+ * open, or reopen it on `onGenerated`, and the assistant transcribes its own
+ * voice.
  */
 export function AssistantScreen() {
   const { c, type } = useAppTheme()
@@ -35,10 +38,25 @@ export function AssistantScreen() {
   const [turns, setTurns] = useState<Turn[]>([])
   const [phase, setPhase] = useState<'idle' | 'listening' | 'thinking' | 'speaking'>('idle')
   const [error, setError] = useState<string | undefined>()
-  const [timings, setTimings] = useState<{ stt?: number; think?: number; ttfa?: number; total?: number }>({})
+  /** Loading the engines; with an LLM this can take seconds. */
+  const [starting, setStarting] = useState(false)
+  const [timings, setTimings] = useState<{
+    stt?: number
+    think?: number
+    tokensPerSecond?: number
+    ttfa?: number
+    total?: number
+  }>({})
+  /** The reply so far, while the LLM is still writing it. */
+  const [draft, setDraft] = useState('')
+  /** The LLM in use this session, or undefined for the echo. */
+  const [llmInfo, setLlmInfo] = useState<{ label: string; backend: string; loadMs: number } | undefined>()
 
   const stt = useRef<NitroSTT | null>(null)
   const tts = useRef<NitroTTS | null>(null)
+  const llm = useRef<LocalChat | null>(null)
+  /** The reply in progress, so a stop can wait for it before releasing the LLM. */
+  const thinking = useRef<Promise<unknown> | null>(null)
   const turnStart = useRef(0)
   /** From a transcript until the reply has finished playing. */
   const responding = useRef(false)
@@ -55,18 +73,43 @@ export function AssistantScreen() {
   const ttsPath = readyPath(settings.ttsModelId)
   const vadModel = modelById(settings.vadModelId)
   const vadPath = readyPath(settings.vadModelId)
+  const llmModel = modelById(settings.llmModelId)
+  const llmPath = readyPath(settings.llmModelId)
   const ready = !!sttPath && !!ttsPath && !!vadPath
+
+  const llmOptions = modelsOfKind('llm').map((m) => {
+    const downloaded = !!readyPath(m.id)
+    return {
+      id: m.id,
+      label: m.label,
+      disabled: !downloaded,
+      disabledReason: downloaded ? undefined : 'Not downloaded',
+    }
+  })
 
   const teardown = useCallback(async () => {
     cancelFeed()
     testMode.current = false
     pendingClips.current = []
     responding.current = false
-    await stt.current?.destroy().catch(() => {})
-    await tts.current?.destroy().catch(() => {})
+    // Clear the refs first: a turn still running sees it was stopped and
+    // leaves quietly instead of using engines that are being destroyed.
+    const recogniser = stt.current
+    const engine = tts.current
+    const chat = llm.current
     stt.current = null
     tts.current = null
+    llm.current = null
     setPhase('idle')
+    setDraft('')
+    if (chat) {
+      // Release only once the reply in progress has returned.
+      await chat.stop().catch(() => {})
+      await thinking.current?.catch(() => {})
+      await chat.release().catch(() => {})
+    }
+    await recogniser?.destroy().catch(() => {})
+    await engine?.destroy().catch(() => {})
   }, [cancelFeed])
 
   const fail = (e: unknown) => {
@@ -95,10 +138,17 @@ export function AssistantScreen() {
     }
   }, [teardown])
 
-  /** Placeholder for the LLM. Swap for llama.rn when the model ships. */
-  const think = async (utterance: string): Promise<string> => {
-    await new Promise((r) => setTimeout(r, 60))
-    return `You said: ${utterance}`
+  const think = async (utterance: string): Promise<{ text: string; tokensPerSecond?: number }> => {
+    const chat = llm.current
+    if (!chat) return { text: `You said: ${utterance}` }
+    const pending = chat.reply(utterance, setDraft)
+    thinking.current = pending
+    try {
+      return await pending
+    } finally {
+      thinking.current = null
+      setDraft('')
+    }
   }
 
   /**
@@ -117,30 +167,38 @@ export function AssistantScreen() {
 
       setPhase('thinking')
       const tThink = Date.now()
-      const reply = await think(utterance)
+      const { text: reply, tokensPerSecond } = await think(utterance)
       const thinkMs = Date.now() - tThink
-      setTurns((t) => [{ role: 'assistant', text: reply, at: Date.now() }, ...t])
+      if (stt.current !== recogniser) return
 
-      setPhase('speaking')
-      const tSpeak = Date.now()
       let ttfa: number | undefined
+      if (reply) {
+        setTurns((t) => [{ role: 'assistant', text: reply, at: Date.now() }, ...t])
+        setPhase('speaking')
+        const tSpeak = Date.now()
 
-      // speakUntilDone resolves on onDone — after playback, not after generation.
-      await engine.speakUntilDone(reply, {
-        onAudioChunk: () => {
-          ttfa = ttfa ?? Date.now() - tSpeak
-        },
-      })
+        // speakUntilDone resolves on onDone — after playback, not after generation.
+        await engine.speakUntilDone(reply, {
+          onAudioChunk: () => {
+            ttfa = ttfa ?? Date.now() - tSpeak
+          },
+        })
+      } else {
+        // Nothing to say; speak() would reject on empty text.
+        log.warn(SCOPE, 'the model returned an empty reply')
+      }
 
       setTimings((prev) => ({
         ...prev,
         think: thinkMs,
+        tokensPerSecond,
         ttfa,
         total: Date.now() - turnStart.current,
       }))
       log.event(SCOPE, `turn complete in ${Date.now() - turnStart.current} ms`)
     } catch (e) {
-      fail(e)
+      // A stop mid-turn destroys the engines under it; that isn't an error.
+      if (stt.current === recogniser) fail(e)
     }
 
     // Stopped mid-turn: there's nothing left to reopen.
@@ -163,9 +221,11 @@ export function AssistantScreen() {
 
   const start = async () => {
     if (!ready || !sttModel?.type || !ttsModel?.type) return
+    setStarting(true)
     setError(undefined)
     setTurns([])
     setTimings({})
+    setLlmInfo(undefined)
     const useTest = settings.useTestAudio
     testMode.current = useTest
     setTestAudio(useTest)
@@ -189,6 +249,13 @@ export function AssistantScreen() {
         provider: settings.provider,
         numThreads: settings.numThreads,
       })
+
+      if (llmPath && llmModel) {
+        const chat = await LocalChat.load(llmPath)
+        llm.current = chat
+        setLlmInfo({ label: llmModel.label, backend: chat.backend, loadMs: chat.loadMs })
+        log.event(SCOPE, `${llmModel.label} loaded in ${chat.loadMs} ms on ${chat.backend}`)
+      }
 
       await stt.current.startVADGated(
         {
@@ -221,6 +288,8 @@ export function AssistantScreen() {
     } catch (e) {
       fail(e)
       await teardown()
+    } finally {
+      setStarting(false)
     }
   }
 
@@ -234,12 +303,25 @@ export function AssistantScreen() {
           <View style={{ flex: 1 }}>
             <Label>State</Label>
             <Text style={[type.title, { color: phaseColor }]}>
-              {phase === 'idle' ? 'Idle' : phase[0].toUpperCase() + phase.slice(1)}
+              {starting ? 'Loading models' : phase === 'idle' ? 'Idle' : phase[0].toUpperCase() + phase.slice(1)}
             </Text>
           </View>
-          <Badge text="LLM stubbed" tone={c.warn} />
+          {/* What answers: fixed while running, the current pick while idle. */}
+          {(phase === 'idle' ? llmPath : llmInfo) ? (
+            <Badge text="Local LLM" tone={c.ok} />
+          ) : (
+            <Badge text="Echo, no LLM" tone={c.warn} />
+          )}
         </Row>
       </Card>
+
+      <Picker
+        label="Language model"
+        value={settings.llmModelId}
+        options={llmOptions}
+        onChange={(id) => setSetting('llmModelId', id)}
+        emptyHint="None downloaded: replies echo"
+      />
 
       {!ready ? (
         <Card>
@@ -255,7 +337,7 @@ export function AssistantScreen() {
 
       <Card>
         <Label>Conversation</Label>
-        {turns.length === 0 ? (
+        {turns.length === 0 && !draft ? (
           <View style={{ minHeight: 80, justifyContent: 'center' }}>
             <Faint>
               {phase !== 'listening'
@@ -269,6 +351,12 @@ export function AssistantScreen() {
           </View>
         ) : (
           <View style={{ gap: s.sm, marginTop: s.sm }}>
+            {draft ? (
+              <View>
+                <Faint>Assistant</Faint>
+                <Text style={[type.body, { color: c.textFaint }]}>{draft}</Text>
+              </View>
+            ) : null}
             {turns.slice(0, 10).map((t) => (
               <View key={t.at + t.role}>
                 <Faint>{t.role === 'user' ? 'You' : 'Assistant'}</Faint>
@@ -281,12 +369,13 @@ export function AssistantScreen() {
 
       {error ? <ErrorCard title="Could not start" error={error} /> : null}
 
-      <AudioSourcePicker locked={phase !== 'idle'} />
+      <AudioSourcePicker locked={phase !== 'idle' || starting} />
 
       <Row style={{ gap: s.sm }}>
         <Button
           title={phase === 'idle' ? 'Start' : 'Stop'}
           variant={phase === 'idle' ? 'primary' : 'danger'}
+          busy={starting}
           disabled={!ready}
           onPress={phase === 'idle' ? start : teardown}
           style={{ flex: 1 }}
@@ -298,7 +387,12 @@ export function AssistantScreen() {
 
       <Diagnostics scope={SCOPE}>
         <View style={{ gap: 2 }}>
-          <Stat label="Think (stub)" value={ms(timings.think)} />
+          <Stat label="Think" value={ms(timings.think)} />
+          <Stat
+            label="Generation"
+            value={timings.tokensPerSecond ? `${timings.tokensPerSecond.toFixed(1)} tokens/s` : '—'}
+          />
+          <Stat label="LLM" value={llmInfo ? `${llmInfo.backend}, loaded in ${ms(llmInfo.loadMs)}` : 'echo'} />
           <Stat label="Time to first audio" value={ms(timings.ttfa)} />
           <Stat label="Turn total" value={ms(timings.total)} />
           <Stat

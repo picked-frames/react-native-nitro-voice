@@ -9,6 +9,7 @@ const VERSIONS = {
   library: '0.1.1 (working tree)',
   sherpaOnnx: 'v2.0.1',
   nitroModules: '0.36.5',
+  llamaRn: '0.13.0',
 }
 
 export function AboutScreen() {
@@ -21,6 +22,7 @@ export function AboutScreen() {
           <Stat label="nitro-voice" value={VERSIONS.library} />
           <Stat label="sherpa-onnx" value={VERSIONS.sherpaOnnx} />
           <Stat label="nitro-modules" value={VERSIONS.nitroModules} />
+          <Stat label="llama.rn (Assistant)" value={VERSIONS.llamaRn} />
         </View>
       </Card>
 

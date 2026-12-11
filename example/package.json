@@ -21,6 +21,7 @@
     "expo-build-properties": "~57.0.6",
     "expo-dev-client": "~57.0.7",
     "expo-system-ui": "~57.0.1",
+    "llama.rn": "0.13.0",
     "react": "19.2.3",
     "react-native": "0.86.0",
     "react-native-fs": "^2.20.0",

@@ -25,7 +25,8 @@
         {
           "android": { "minSdkVersion": 29 }
         }
-      ]
+      ],
+      "llama.rn"
     ]
   }
 }
