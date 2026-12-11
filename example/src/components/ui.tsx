@@ -1,69 +1,80 @@
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Modal,
-  PanResponder,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
   type ViewStyle,
 } from 'react-native'
-import { c, radius, s, type } from '../theme'
+import NativeSlider from '@react-native-community/slider'
+import SegmentedControl from '@react-native-segmented-control/segmented-control'
+import { makeStyles, radius, s, useAppTheme } from '../theme'
+
+/*
+ * Plain, platform-looking building blocks. Controls are the real native ones
+ * (Switch, UISlider/SeekBar, UISegmentedControl); everything else is a grouped
+ * list cell in system colours.
+ */
 
 // ─── Text ───────────────────────────────────────────────────────────────────
 
-export const Title = ({ children }: { children: React.ReactNode }) => (
-  <Text style={type.title}>{children}</Text>
-)
-export const Heading = ({ children }: { children: React.ReactNode }) => (
-  <Text style={type.heading}>{children}</Text>
-)
-export const Label = ({ children }: { children: React.ReactNode }) => (
-  <Text style={type.label}>{children}</Text>
-)
-export const Dim = ({ children }: { children: React.ReactNode }) => (
-  <Text style={type.dim}>{children}</Text>
-)
-export const Faint = ({ children }: { children: React.ReactNode }) => (
-  <Text style={type.faint}>{children}</Text>
-)
+export function Title({ children }: { children: React.ReactNode }) {
+  const { type } = useAppTheme()
+  return <Text style={type.title}>{children}</Text>
+}
+export function Heading({ children }: { children: React.ReactNode }) {
+  const { type } = useAppTheme()
+  return <Text style={type.heading}>{children}</Text>
+}
+export function Label({ children }: { children: React.ReactNode }) {
+  const { type } = useAppTheme()
+  return <Text style={type.label}>{children}</Text>
+}
+export function Dim({ children }: { children: React.ReactNode }) {
+  const { type } = useAppTheme()
+  return <Text style={type.dim}>{children}</Text>
+}
+export function Faint({ children }: { children: React.ReactNode }) {
+  const { type } = useAppTheme()
+  return <Text style={type.faint}>{children}</Text>
+}
 
 // ─── Layout ─────────────────────────────────────────────────────────────────
 
+/** A grouped-list cell. `tone` is accepted for compatibility; all cells look alike. */
 export function Card({
   children,
   style,
-  tone,
 }: {
   children: React.ReactNode
   style?: ViewStyle
   tone?: 'default' | 'raised'
 }) {
-  return (
-    <View
-      style={[
-        st.card,
-        tone === 'raised' && { backgroundColor: c.surfaceAlt, borderColor: c.borderBright },
-        style,
-      ]}
-    >
-      {children}
-    </View>
-  )
+  const st = useSt()
+  return <View style={[st.card, style]}>{children}</View>
 }
 
 export const Row = ({ children, style }: { children: React.ReactNode; style?: ViewStyle }) => (
-  <View style={[st.row, style]}>{children}</View>
+  <View style={[{ flexDirection: 'row', alignItems: 'center' }, style]}>{children}</View>
 )
 
 export const Spacer = ({ h = s.md }: { h?: number }) => <View style={{ height: h }} />
 
-export const Divider = () => <View style={st.divider} />
+export function Divider() {
+  const st = useSt()
+  return <View style={st.divider} />
+}
 
 // ─── Controls ───────────────────────────────────────────────────────────────
 
+/**
+ * primary: filled with the tint. default: grey fill, tinted text.
+ * danger: grey fill, red text. ghost: text only, like a plain iOS button.
+ */
 export function Button({
   title,
   onPress,
@@ -79,20 +90,20 @@ export function Button({
   busy?: boolean
   style?: ViewStyle
 }) {
-  const bg =
-    variant === 'primary' ? c.accent : variant === 'danger' ? 'transparent' : variant === 'ghost' ? 'transparent' : c.surfaceAlt
-  const fg =
-    variant === 'primary' ? '#04231C' : variant === 'danger' ? c.danger : c.text
-  const border =
-    variant === 'primary' ? c.accent : variant === 'danger' ? c.danger : variant === 'ghost' ? 'transparent' : c.border
+  const { c } = useAppTheme()
+  const st = useSt()
+  const bg = variant === 'primary' ? c.accent : variant === 'ghost' ? 'transparent' : c.fill
+  const fg = variant === 'primary' ? '#FFFFFF' : variant === 'danger' ? c.danger : c.accent
 
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled || busy}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
       style={({ pressed }) => [
-        st.button,
-        { backgroundColor: bg, borderColor: border, opacity: disabled ? 0.4 : pressed ? 0.75 : 1 },
+        variant === 'ghost' ? st.ghostButton : st.button,
+        { backgroundColor: bg, opacity: disabled ? 0.35 : pressed ? 0.6 : 1 },
         style,
       ]}
     >
@@ -105,6 +116,7 @@ export function Button({
   )
 }
 
+/** A settings row with the platform switch. */
 export function Toggle({
   value,
   onChange,
@@ -116,23 +128,51 @@ export function Toggle({
   label: string
   hint?: string
 }) {
+  const { type } = useAppTheme()
   return (
-    <Pressable onPress={() => onChange(!value)} style={st.toggleRow}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: s.md, paddingVertical: s.xs }}>
       <View style={{ flex: 1 }}>
         <Text style={type.body}>{label}</Text>
-        {hint ? <Faint>{hint}</Faint> : null}
+        {hint ? <Text style={type.faint}>{hint}</Text> : null}
       </View>
-      <View style={[st.track, value && { backgroundColor: c.accentDim, borderColor: c.accent }]}>
-        <View style={[st.knob, value && { backgroundColor: c.accent, alignSelf: 'flex-end' }]} />
-      </View>
-    </Pressable>
+      <Switch value={value} onValueChange={onChange} accessibilityLabel={label} />
+    </View>
+  )
+}
+
+/** Mutually exclusive choices, as the platform segmented control. */
+export function Chips<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: readonly { id: T; label: string }[]
+  value: T | undefined
+  onChange: (id: T) => void
+}) {
+  const { dark } = useAppTheme()
+  const index = options.findIndex((o) => o.id === value)
+  return (
+    <SegmentedControl
+      values={options.map((o) => o.label)}
+      selectedIndex={index}
+      appearance={dark ? 'dark' : 'light'}
+      onChange={(e) => {
+        const next = options[e.nativeEvent.selectedSegmentIndex]
+        if (next) onChange(next.id)
+      }}
+      style={{ marginTop: s.xs, marginBottom: s.xs }}
+    />
   )
 }
 
 /**
- * Hand-rolled rather than pulling in a slider dependency — the example already
- * needs a dev-client build, and every avoided native module is one less thing
- * that can break a build we can't test until tomorrow.
+ * The platform slider, with its label and current value on the row above.
+ *
+ * The label follows the thumb, but `onChange` fires once, when the drag ends:
+ * most of these values are fixed when an engine is created, so reporting every
+ * step would rebuild the engine over and over mid-drag. A change that arrives
+ * outside a drag (a VoiceOver or TalkBack adjustment) is reported at once.
  */
 export function Slider({
   value,
@@ -151,73 +191,73 @@ export function Slider({
   label: string
   format?: (v: number) => string
 }) {
-  const [width, setWidth] = useState(0)
-  const widthRef = useRef(0)
-  widthRef.current = width
-
-  const clamp = (v: number) => Math.min(max, Math.max(min, Math.round(v / step) * step))
-  const frac = max > min ? (value - min) / (max - min) : 0
-
-  const responder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderGrant: (e) => {
-          const w = widthRef.current
-          if (w > 0) onChange(clamp(min + (e.nativeEvent.locationX / w) * (max - min)))
-        },
-        onPanResponderMove: (e) => {
-          const w = widthRef.current
-          if (w > 0) onChange(clamp(min + (e.nativeEvent.locationX / w) * (max - min)))
-        },
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [min, max, step]
-  )
-
+  const { c, type } = useAppTheme()
+  const sliding = useRef(false)
+  const [draft, setDraft] = useState<number | null>(null)
+  const shown = draft ?? value
   return (
-    <View style={{ paddingVertical: s.sm }}>
-      <Row style={{ marginBottom: s.xs }}>
-        <Text style={[type.dim, { flex: 1 }]}>{label}</Text>
-        <Text style={type.metric}>{format ? format(value) : value.toFixed(2)}</Text>
+    <View style={{ paddingVertical: s.xs }}>
+      <Row>
+        <Text style={[type.body, { flex: 1 }]}>{label}</Text>
+        <Text style={type.metric}>{format ? format(shown) : shown.toFixed(2)}</Text>
       </Row>
-      <View
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-        {...responder.panHandlers}
-        style={st.sliderTrack}
-      >
-        <View style={[st.sliderFill, { width: `${Math.max(0, Math.min(1, frac)) * 100}%` }]} />
-        <View style={[st.sliderKnob, { left: `${Math.max(0, Math.min(1, frac)) * 100}%` }]} />
-      </View>
-    </View>
-  )
-}
-
-export function ProgressBar({ progress, tone = c.accent }: { progress: number; tone?: string }) {
-  return (
-    <View style={st.progressTrack}>
-      <View
-        style={[st.progressFill, { width: `${Math.max(0, Math.min(1, progress)) * 100}%`, backgroundColor: tone }]}
+      <NativeSlider
+        value={value}
+        minimumValue={min}
+        maximumValue={max}
+        step={step}
+        onSlidingStart={() => {
+          sliding.current = true
+        }}
+        onValueChange={(v) => (sliding.current ? setDraft(v) : onChange(v))}
+        onSlidingComplete={(v) => {
+          sliding.current = false
+          onChange(v)
+          setDraft(null)
+        }}
+        minimumTrackTintColor={c.accent}
+        accessibilityLabel={label}
+        style={{ height: 36 }}
       />
     </View>
   )
 }
 
-export function Badge({ text, tone = c.textDim }: { text: string; tone?: string }) {
+export function ProgressBar({ progress, tone }: { progress: number; tone?: string }) {
+  const { c } = useAppTheme()
+  const st = useSt()
   return (
-    <View style={[st.badge, { borderColor: tone }]}>
-      <Text style={{ fontSize: 10, fontWeight: '700', color: tone, letterSpacing: 0.5 }}>{text}</Text>
+    <View style={st.progressTrack}>
+      <View
+        style={[
+          st.progressFill,
+          { width: `${Math.max(0, Math.min(1, progress)) * 100}%`, backgroundColor: tone ?? c.accent },
+        ]}
+      />
     </View>
   )
 }
 
-/** A label/value pair. Values are monospaced so columns of them line up. */
-export function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
+/** A small capsule of secondary text. */
+export function Badge({ text, tone }: { text: string; tone?: string }) {
+  const { c } = useAppTheme()
+  const st = useSt()
   return (
-    <Row style={st.stat}>
-      <Text style={[type.dim, { flex: 1 }]}>{label}</Text>
-      <Text style={[type.metric, tone ? { color: tone } : null]}>{value}</Text>
+    <View style={st.badge}>
+      <Text style={{ fontSize: 12, color: tone ?? c.textDim }}>{text}</Text>
+    </View>
+  )
+}
+
+/** A label/value pair, laid out like a Settings row. Values use tabular figures. */
+export function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
+  const { type } = useAppTheme()
+  return (
+    <Row style={{ paddingVertical: 4, gap: s.md }}>
+      <Text style={[type.body, { flex: 1 }]}>{label}</Text>
+      <Text style={[type.metric, tone ? { color: tone } : null]} numberOfLines={1}>
+        {value}
+      </Text>
     </Row>
   )
 }
@@ -232,6 +272,7 @@ export interface PickerOption {
   disabledReason?: string
 }
 
+/** A disclosure row that opens a native page sheet of options. */
 export function Picker({
   label,
   value,
@@ -245,62 +286,71 @@ export function Picker({
   onChange: (id: string) => void
   emptyHint?: string
 }) {
+  const { c, type } = useAppTheme()
+  const st = useSt()
   const [open, setOpen] = useState(false)
   const selected = options.find((o) => o.id === value)
+  // The empty hint says nothing is downloaded, so only show it when that's true.
+  const anyAvailable = options.some((o) => !o.disabled)
 
   return (
     <>
-      <Pressable onPress={() => setOpen(true)} style={st.picker}>
-        <View style={{ flex: 1 }}>
-          <Label>{label}</Label>
-          <Text style={[type.body, !selected && { color: c.textFaint }]} numberOfLines={1}>
-            {selected?.label ?? emptyHint ?? 'Select…'}
-          </Text>
-          {selected?.sublabel ? <Faint>{selected.sublabel}</Faint> : null}
-        </View>
-        <Text style={{ color: c.textFaint, fontSize: 18 }}>⌄</Text>
+      <Pressable
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        style={({ pressed }) => [st.card, st.pickerRow, pressed && { opacity: 0.6 }]}
+      >
+        <Text style={type.body}>{label}</Text>
+        <Text style={[type.metric, { flex: 1, textAlign: 'right' }]} numberOfLines={1}>
+          {selected?.label ?? (anyAvailable ? 'Choose' : emptyHint ?? 'Choose')}
+        </Text>
+        <Text style={[st.chevron, { color: c.textFaint }]}>›</Text>
       </Pressable>
 
-      <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
-        <Pressable style={st.modalBackdrop} onPress={() => setOpen(false)} />
-        <View style={st.modalSheet}>
-          <Row style={{ padding: s.lg, alignItems: 'center' }}>
-            <Heading>{label}</Heading>
-            <View style={{ flex: 1 }} />
-            <Button title="Close" variant="ghost" onPress={() => setOpen(false)} />
+      <Modal
+        visible={open}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setOpen(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: c.bg }}>
+          <Row style={st.sheetHeader}>
+            <Text style={[type.heading, { flex: 1 }]}>{label}</Text>
+            <Button title="Done" variant="ghost" onPress={() => setOpen(false)} />
           </Row>
-          <Divider />
-          <ScrollView contentContainerStyle={{ padding: s.md, paddingBottom: s.xxl }}>
+          <ScrollView contentContainerStyle={{ padding: s.lg, paddingBottom: s.xxl }}>
             {options.length === 0 ? (
-              <View style={{ padding: s.lg }}>
-                <Dim>{emptyHint ?? 'Nothing available. Download a model first.'}</Dim>
-              </View>
+              <Text style={type.dim}>{emptyHint ?? 'Nothing available. Download a model first.'}</Text>
             ) : (
-              options.map((o) => (
-                <Pressable
-                  key={o.id}
-                  disabled={o.disabled}
-                  onPress={() => {
-                    onChange(o.id)
-                    setOpen(false)
-                  }}
-                  style={({ pressed }) => [
-                    st.option,
-                    o.id === value && { borderColor: c.accent, backgroundColor: c.surfaceAlt },
-                    o.disabled && { opacity: 0.4 },
-                    pressed && { opacity: 0.7 },
-                  ]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={type.body}>{o.label}</Text>
-                    {o.sublabel ? <Faint>{o.sublabel}</Faint> : null}
-                    {o.disabled && o.disabledReason ? (
-                      <Text style={[type.faint, { color: c.warn }]}>{o.disabledReason}</Text>
-                    ) : null}
-                  </View>
-                  {o.id === value ? <Text style={{ color: c.accent }}>✓</Text> : null}
-                </Pressable>
-              ))
+              <View style={st.group}>
+                {options.map((o, i) => (
+                  <Pressable
+                    key={o.id}
+                    disabled={o.disabled}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: o.id === value, disabled: o.disabled }}
+                    onPress={() => {
+                      onChange(o.id)
+                      setOpen(false)
+                    }}
+                    style={({ pressed }) => [
+                      st.option,
+                      i > 0 && st.optionDivider,
+                      o.disabled && { opacity: 0.4 },
+                      pressed && { backgroundColor: c.fill },
+                    ]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={type.body}>{o.label}</Text>
+                      {o.sublabel ? <Text style={type.faint}>{o.sublabel}</Text> : null}
+                      {o.disabled && o.disabledReason ? (
+                        <Text style={type.faint}>{o.disabledReason}</Text>
+                      ) : null}
+                    </View>
+                    {o.id === value ? <Text style={{ color: c.accent, fontSize: 17 }}>✓</Text> : null}
+                  </Pressable>
+                ))}
+              </View>
             )}
           </ScrollView>
         </View>
@@ -309,93 +359,54 @@ export function Picker({
   )
 }
 
-const st = StyleSheet.create({
-  card: {
-    backgroundColor: c.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: c.border,
-    padding: s.lg,
-  },
-  row: { flexDirection: 'row', alignItems: 'center' },
-  divider: { height: 1, backgroundColor: c.border },
-  button: {
-    paddingHorizontal: s.lg,
-    paddingVertical: s.md - 2,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 42,
-  },
-  buttonText: { fontSize: 14, fontWeight: '700' },
-  toggleRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: s.sm, gap: s.md },
-  track: {
-    width: 46,
-    height: 27,
-    borderRadius: 14,
-    backgroundColor: c.surfaceAlt,
-    borderWidth: 1,
-    borderColor: c.border,
-    padding: 2,
-    justifyContent: 'center',
-  },
-  knob: { width: 21, height: 21, borderRadius: 11, backgroundColor: c.textFaint },
-  sliderTrack: {
-    height: 28,
-    justifyContent: 'center',
-  },
-  sliderFill: {
-    position: 'absolute',
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: c.accent,
-  },
-  sliderKnob: {
-    position: 'absolute',
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: c.accent,
-    marginLeft: -9,
-  },
-  progressTrack: { height: 6, borderRadius: 3, backgroundColor: c.surfaceAlt, overflow: 'hidden' },
-  progressFill: { height: 6, borderRadius: 3 },
-  badge: {
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    alignSelf: 'flex-start',
-  },
-  stat: { paddingVertical: 3 },
-  picker: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
-    borderRadius: radius.md,
-    padding: s.md,
-    gap: s.sm,
-  },
-  modalBackdrop: { flex: 1, backgroundColor: '#00000099' },
-  modalSheet: {
-    backgroundColor: c.bg,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: c.border,
-    maxHeight: '75%',
-  },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: s.sm,
-    padding: s.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: c.border,
-    marginBottom: s.sm,
-  },
-})
+const useSt = makeStyles((c) =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: c.surface,
+      borderRadius: radius.lg,
+      paddingHorizontal: s.lg,
+      paddingVertical: s.md,
+    },
+    divider: { height: StyleSheet.hairlineWidth, backgroundColor: c.border },
+    button: {
+      paddingHorizontal: s.lg,
+      borderRadius: radius.lg,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 50,
+    },
+    ghostButton: {
+      paddingHorizontal: s.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 44,
+    },
+    buttonText: { fontSize: 17, fontWeight: '600' },
+    progressTrack: { height: 4, borderRadius: 2, backgroundColor: c.fill, overflow: 'hidden' },
+    progressFill: { height: 4, borderRadius: 2 },
+    badge: {
+      backgroundColor: c.fill,
+      borderRadius: radius.sm,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      alignSelf: 'flex-start',
+    },
+    pickerRow: { flexDirection: 'row', alignItems: 'center', gap: s.sm, minHeight: 44 },
+    chevron: { fontSize: 22, marginTop: -2 },
+    sheetHeader: {
+      paddingHorizontal: s.lg,
+      paddingTop: s.lg,
+      paddingBottom: s.sm,
+    },
+    group: { backgroundColor: c.surface, borderRadius: radius.lg, overflow: 'hidden' },
+    option: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: s.sm,
+      paddingHorizontal: s.lg,
+      paddingVertical: s.md,
+      minHeight: 44,
+    },
+    optionDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+  })
+)

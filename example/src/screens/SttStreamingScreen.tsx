@@ -7,17 +7,20 @@ import { Diagnostics } from '../components/Diagnostics'
 import { ErrorCard } from '../components/ErrorCard'
 import { Button, Card, Faint, Label, Picker, Row, Stat } from '../components/ui'
 import { ProviderPicker } from '../components/ProviderPicker'
-import { c, s, type } from '../theme'
+import { AudioSourcePicker } from '../components/AudioSourcePicker'
+import { s, useAppTheme } from '../theme'
 import { ms } from '../lib/format'
 import { log } from '../lib/log'
 import { ensureMicPermission } from '../lib/permissions'
 import { setSetting, useSettings } from '../lib/settings'
+import { feedProgressLabel, useTestFeed } from '../lib/testAudio'
 import { modelsOfKind, readyPath, useModelStates } from '../catalog/modelStore'
 
 const SCOPE = 'stt-streaming'
 
 /** Streaming recognition. Time-to-first-partial is the number that matters here. */
 export function SttStreamingScreen() {
+  const { c, type } = useAppTheme()
   const settings = useSettings()
   useModelStates() // re-render when a download completes
 
@@ -33,6 +36,9 @@ export function SttStreamingScreen() {
   const partialCount = useRef(0)
   const [loadMs, setLoadMs] = useState<number | undefined>()
   const [ttfp, setTtfp] = useState<number | undefined>()
+  const feed = useTestFeed(SCOPE)
+  const cancelFeed = feed.cancel // stable; `feed` itself changes every render
+  const [testAudio, setTestAudio] = useState(false)
 
   const streamingModels = modelsOfKind('stt').filter((m) => m.streaming)
   const options = streamingModels.map((m) => {
@@ -58,11 +64,25 @@ export function SttStreamingScreen() {
 
   const stop = useCallback(async () => {
     if (!stt) return
+    cancelFeed()
     await stt.destroy().catch(() => {})
     setStt(null)
     setRunning(false)
     log.event(SCOPE, 'stopped')
-  }, [stt])
+  }, [stt, cancelFeed])
+
+  const resetTimings = () => {
+    setTtfp(undefined)
+    firstPartial.current = undefined
+    partialCount.current = 0
+  }
+
+  /** Time to first partial is measured from the first sample fed. */
+  const playTestAudio = async (engine: NitroSTT) => {
+    resetTimings()
+    await feed.play((buf, rate) => engine.feedAudio(buf, rate))
+    startedAt.current = Date.now()
+  }
 
   const start = async () => {
     if (!modelPath || !model?.type) return
@@ -70,12 +90,12 @@ export function SttStreamingScreen() {
     setStarting(true)
     setPartial('')
     setFinals([])
-    setTtfp(undefined)
-    firstPartial.current = undefined
-    partialCount.current = 0
+    resetTimings()
+    const useTest = settings.useTestAudio
+    setTestAudio(useTest)
 
     try {
-      await ensureMicPermission()
+      if (!useTest) await ensureMicPermission()
       const t0 = Date.now()
       const engine = await NitroSTT.create({
         modelDir: modelPath,
@@ -103,11 +123,12 @@ export function SttStreamingScreen() {
           setFinals((f) => [text, ...f])
           setPartial('')
         },
-      })
+      }, { mic: !useTest })
 
       setStt(engine)
       setRunning(true)
-      log.event(SCOPE, 'listening')
+      if (useTest) await playTestAudio(engine)
+      else log.event(SCOPE, 'listening')
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
       setError(msg)
@@ -118,7 +139,7 @@ export function SttStreamingScreen() {
   }
 
   return (
-    <Screen title="Streaming STT" subtitle="Partial results arrive as you speak.">
+    <Screen subtitle="Partial results arrive as you speak.">
       <Picker
         label="Model"
         value={selectedId}
@@ -131,11 +152,13 @@ export function SttStreamingScreen() {
         <Label>Transcript</Label>
         <View style={{ minHeight: 90, justifyContent: 'center', paddingVertical: s.sm }}>
           {partial ? (
-            <Text style={[type.body, { fontSize: 18 }]}>{partial}</Text>
+            <Text style={[type.body, { fontSize: 20 }]}>{partial}</Text>
           ) : running ? (
-            <Text style={[type.dim, { fontSize: 16 }]}>Listening…</Text>
+            <Text style={type.dim}>
+              {!testAudio ? 'Listening…' : feed.feeding ? feedProgressLabel(feed) : 'Test audio finished.'}
+            </Text>
           ) : (
-            <Faint>Start listening and speak.</Faint>
+            <Faint>{settings.useTestAudio ? 'Start to play the test audio.' : 'Start listening and speak.'}</Faint>
           )}
         </View>
 
@@ -143,7 +166,7 @@ export function SttStreamingScreen() {
           <View style={{ gap: s.xs, marginTop: s.sm }}>
             <Label>Finalised</Label>
             {finals.slice(0, 5).map((f, i) => (
-              <Text key={i} style={[type.dim, i === 0 && { color: c.accent }]}>
+              <Text key={i} style={[type.dim, i === 0 && { color: c.text }]}>
                 {f}
               </Text>
             ))}
@@ -152,6 +175,8 @@ export function SttStreamingScreen() {
       </Card>
 
       {error ? <ErrorCard title="Could not start" error={error} /> : null}
+
+      <AudioSourcePicker locked={running || starting} />
 
       <Row style={{ gap: s.sm }}>
         <Button
@@ -162,14 +187,22 @@ export function SttStreamingScreen() {
           onPress={running ? stop : start}
           style={{ flex: 1 }}
         />
+        {running && testAudio && !feed.feeding && stt ? (
+          <Button
+            title="Play again"
+            onPress={() => playTestAudio(stt).catch((e) => setError(e instanceof Error ? e.message : String(e)))}
+            style={{ flex: 1 }}
+          />
+        ) : null}
       </Row>
 
       <Diagnostics scope={SCOPE}>
         <ProviderPicker />
         <View style={{ gap: 2 }}>
           <Stat label="Model load" value={ms(loadMs)} />
-          <Stat label="Time to first partial" value={ms(ttfp)} tone={ttfp !== undefined ? c.accent : undefined} />
+          <Stat label="Time to first partial" value={ms(ttfp)} />
           <Stat label="Partials received" value={String(partialCount.current)} />
+          <Stat label="Input" value={(running ? testAudio : settings.useTestAudio) ? 'test audio' : 'microphone'} />
           <Stat label="Provider requested" value={settings.provider} />
           <Stat label="Threads" value={String(settings.numThreads)} />
         </View>

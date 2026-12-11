@@ -44,16 +44,13 @@ namespace margelo::nitro::nitrovoice {
       jni::local_ref<jni::JString> vocoder = this->getFieldValue(fieldVocoder);
       static const auto fieldLexicon = clazz->getField<jni::JString>("lexicon");
       jni::local_ref<jni::JString> lexicon = this->getFieldValue(fieldLexicon);
-      static const auto fieldDataDir = clazz->getField<jni::JString>("dataDir");
-      jni::local_ref<jni::JString> dataDir = this->getFieldValue(fieldDataDir);
       return TTSModelFiles(
         model != nullptr ? std::make_optional(model->toStdString()) : std::nullopt,
         tokens != nullptr ? std::make_optional(tokens->toStdString()) : std::nullopt,
         voices != nullptr ? std::make_optional(voices->toStdString()) : std::nullopt,
         acousticModel != nullptr ? std::make_optional(acousticModel->toStdString()) : std::nullopt,
         vocoder != nullptr ? std::make_optional(vocoder->toStdString()) : std::nullopt,
-        lexicon != nullptr ? std::make_optional(lexicon->toStdString()) : std::nullopt,
-        dataDir != nullptr ? std::make_optional(dataDir->toStdString()) : std::nullopt
+        lexicon != nullptr ? std::make_optional(lexicon->toStdString()) : std::nullopt
       );
     }
 
@@ -63,7 +60,7 @@ namespace margelo::nitro::nitrovoice {
      */
     [[maybe_unused]]
     static jni::local_ref<JTTSModelFiles::javaobject> fromCpp(const TTSModelFiles& value) {
-      using JSignature = JTTSModelFiles(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>);
+      using JSignature = JTTSModelFiles(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -73,8 +70,7 @@ namespace margelo::nitro::nitrovoice {
         value.voices.has_value() ? jni::make_jstring(value.voices.value()) : nullptr,
         value.acousticModel.has_value() ? jni::make_jstring(value.acousticModel.value()) : nullptr,
         value.vocoder.has_value() ? jni::make_jstring(value.vocoder.value()) : nullptr,
-        value.lexicon.has_value() ? jni::make_jstring(value.lexicon.value()) : nullptr,
-        value.dataDir.has_value() ? jni::make_jstring(value.dataDir.value()) : nullptr
+        value.lexicon.has_value() ? jni::make_jstring(value.lexicon.value()) : nullptr
       );
     }
   };

@@ -11,6 +11,17 @@ cp .env.sample .env
 # then edit .env and set EXPO_PUBLIC_R2_BASE_URL
 ```
 
+The bucket holds upstream sherpa-onnx bundles repacked as `.zip`, plus the
+shared English TTS lexicon. `scripts/stage-models.sh` builds its contents from
+the upstream releases into `.r2-staging/bucket/`; upload that directory's
+contents to the bucket root. To try a staged copy without uploading it:
+
+```bash
+(cd .r2-staging/bucket && python3 -m http.server 8787)
+adb reverse tcp:8787 tcp:8787   # Android emulator only
+EXPO_PUBLIC_R2_BASE_URL=http://localhost:8787 npx expo start --dev-client --clear
+```
+
 ## Run
 
 Install once from the repo root:
@@ -19,7 +30,7 @@ Install once from the repo root:
 npm install
 ```
 
-Then build and launch a dev client (the first iOS build downloads the sherpa-onnx frameworks, ~370 MB):
+Then build and launch a dev client (the first iOS build downloads the sherpa-onnx frameworks, ~48 MiB):
 
 ```bash
 npx expo prebuild --clean
@@ -27,5 +38,14 @@ npx expo run:ios       # or: npx expo run:android
 ```
 
 After the first native build, `npm start` gives you fast JS reloads on the dev client.
+
+## Testing without a microphone
+
+The streaming STT, VAD-gated STT, VAD and Assistant screens have a **Use test
+audio** switch. It feeds a bundled LibriSpeech recording through `feedAudio` /
+`processChunk` at real-time pace instead of opening the mic, so recognition can
+be checked on a simulator or emulator and gives the same result every run. The
+expected transcript is shown under the clip; "Both, with a pause" produces two
+utterances. The clips and their licence are in [`assets/audio`](assets/audio/README.md).
 
 > Live-mic STT needs a real device (or a simulator with host-mic access). The Android emulator's virtual microphone often returns silence unless "Virtual microphone uses host audio input" is enabled and the emulator has macOS mic permission.

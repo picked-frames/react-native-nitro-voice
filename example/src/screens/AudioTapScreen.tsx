@@ -5,7 +5,7 @@ import { Screen } from '../components/Screen'
 import { Diagnostics } from '../components/Diagnostics'
 import { ErrorCard } from '../components/ErrorCard'
 import { Button, Card, Faint, Label, ProgressBar, Stat } from '../components/ui'
-import { c, s, type } from '../theme'
+import { s, useAppTheme } from '../theme'
 import { log } from '../lib/log'
 import { ensureMicPermission } from '../lib/permissions'
 
@@ -17,6 +17,7 @@ const SCOPE = 'audio'
  * keeping native capture. Nothing here touches the network.
  */
 export function AudioTapScreen() {
+  const { type } = useAppTheme()
   const [audio, setAudio] = useState<NitroAudio | null>(null)
   const [running, setRunning] = useState(false)
   const [level, setLevel] = useState(0)
@@ -77,8 +78,8 @@ export function AudioTapScreen() {
   const seconds = rate ? samples.current / rate : 0
 
   return (
-    <Screen title="Microphone tap" subtitle="Raw capture. No recogniser, no network.">
-      <Card tone="raised">
+    <Screen subtitle="Raw capture. No recogniser, no network.">
+      <Card>
         <Label>Level</Label>
         <View style={{ marginTop: s.sm, gap: s.sm }}>
           <ProgressBar progress={level} />
@@ -100,7 +101,7 @@ export function AudioTapScreen() {
           <Stat label="Sample rate" value={rate ? `${rate} Hz` : '—'} />
           <Stat label="Frame size" value={frameSize ? `${frameSize} samples` : '—'} />
           <Stat label="Frames" value={String(frames.current)} />
-          <Stat label="Audio captured" value={seconds ? `${seconds.toFixed(1)} s` : '—'} tone={c.accent} />
+          <Stat label="Audio captured" value={seconds ? `${seconds.toFixed(1)} s` : '—'} />
         </View>
       </Diagnostics>
     </Screen>

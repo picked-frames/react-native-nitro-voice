@@ -70,26 +70,32 @@ class HybridTTS : HybridTTSSpec() {
 
       val modelDir = config.modelDir
       val files = config.files
-      fun path(override: String?, fallback: String) = "$modelDir/${override ?: fallback}"
-
-      // espeak-ng data lives in a subdirectory whose name varies by bundle.
-      val dataDir = files?.dataDir?.let { "$modelDir/$it" }
-        ?: listOf("espeak-ng-data", "data")
-          .map { "$modelDir/$it" }
-          .firstOrNull { File(it).exists() }
-        ?: ""
+      // Absolute paths pass through so shared files (a lexicon, a vocoder) can
+      // live outside the model directory.
+      fun resolve(name: String) = if (name.startsWith("/")) name else "$modelDir/$name"
+      fun path(override: String?, fallback: String) = resolve(override ?: fallback)
 
       val tokens = path(files?.tokens, "tokens.txt")
       val lengthScale = 1.0f / (config.speed?.toFloat() ?: 1.0f)
-      val lexiconPath = path(files?.lexicon, "lexicon.txt")
+
+      // sherpa-onnx 2.x has no built-in phonemizer, so the lexicon is the text
+      // frontend for every model family. An explicit one is passed through even
+      // if missing, so sherpa's config validation rejects it at init instead of
+      // every speak() producing silence.
+      val lexicon = files?.lexicon
+        ?.split(",")
+        ?.map { it.trim() }
+        ?.filter { it.isNotEmpty() }
+        ?.joinToString(",") { resolve(it) }
+        ?: "$modelDir/lexicon.txt".takeIf { File(it).exists() }
+        ?: ""
 
       val ttsModelConfig = OfflineTtsModelConfig(
         vits = if (config.type == TTSModelType.VITS) {
           OfflineTtsVitsModelConfig(
             model = path(files?.model, "model.onnx"),
             tokens = tokens,
-            dataDir = dataDir,
-            lexicon = if (File(lexiconPath).exists()) lexiconPath else "",
+            lexicon = lexicon,
             lengthScale = lengthScale
           )
         } else OfflineTtsVitsModelConfig(),
@@ -98,7 +104,7 @@ class HybridTTS : HybridTTSSpec() {
             model = path(files?.model, "model.onnx"),
             voices = path(files?.voices, "voices.bin"),
             tokens = tokens,
-            dataDir = dataDir,
+            lexicon = lexicon,
             lengthScale = lengthScale
           )
         } else OfflineTtsKokoroModelConfig(),
@@ -107,7 +113,7 @@ class HybridTTS : HybridTTSSpec() {
             model = path(files?.model, "model.onnx"),
             voices = path(files?.voices, "voices.bin"),
             tokens = tokens,
-            dataDir = dataDir,
+            lexicon = lexicon,
             lengthScale = lengthScale
           )
         } else OfflineTtsKittenModelConfig(),
@@ -116,7 +122,7 @@ class HybridTTS : HybridTTSSpec() {
             acousticModel = path(files?.acousticModel, "acoustic_model.onnx"),
             vocoder = path(files?.vocoder, "vocoder.onnx"),
             tokens = tokens,
-            dataDir = dataDir,
+            lexicon = lexicon,
             lengthScale = lengthScale
           )
         } else OfflineTtsMatchaModelConfig(),
@@ -132,7 +138,14 @@ class HybridTTS : HybridTTSSpec() {
         maxNumSentences = 1
       )
 
-      val engine = OfflineTts(null, ttsConfig)
+      // Since 2.0 the constructor throws (require) when sherpa rejects the config.
+      val engine = try {
+        OfflineTts(null, ttsConfig)
+      } catch (e: IllegalArgumentException) {
+        throw IllegalStateException(
+          "Failed to create the TTS engine from the model files in $modelDir.", e
+        )
+      }
       if (engine.sampleRate() <= 0) {
         throw IllegalStateException(
           "Failed to create the TTS engine from the model files in $modelDir."
@@ -195,6 +208,7 @@ class HybridTTS : HybridTTSSpec() {
 
       val currentSampleRate = ttsInstance.sampleRate().toDouble()
       var framesWritten = 0L
+      var samplesProduced = 0L
 
       // Restart the track in case a previous stop() paused it.
       if (playbackEnabled) {
@@ -206,50 +220,60 @@ class HybridTTS : HybridTTSSpec() {
         }
       }
 
+      // Hands one chunk to JS and, if enabled, to the speaker.
+      fun deliver(samples: FloatArray) {
+        samplesProduced += samples.size
+        val buffer = ArrayBuffer.allocate(samples.size * 4) // Float = 4 bytes
+        buffer.getBuffer(false).order(ByteOrder.nativeOrder()).asFloatBuffer().put(samples)
+        onAudioChunk(buffer, currentSampleRate)
+
+        if (playbackEnabled) {
+          framesWritten += samples.size
+          try {
+            playbackExecutor.execute {
+              if (generation.get() != myGeneration) return@execute
+              val track = audioTrack ?: return@execute
+              try {
+                track.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
+              } catch (e: IllegalStateException) {
+                // Track was released underneath us — drop the chunk.
+              }
+            }
+          } catch (e: RejectedExecutionException) {
+            // destroy() already shut the executor down.
+          }
+        }
+      }
+
       // Stream: the callback fires per generated chunk. Returning 0 aborts
       // generation, which is how stop() cancels an in-progress utterance.
       //
       // The whole body is guarded: the sherpa JNI calls this via CallObjectMethod
       // and does NOT call ExceptionClear, so any Java exception escaping here
       // leaves a pending exception across subsequent JNI calls (CheckJNI aborts).
-      try {
-        ttsInstance.generateWithConfigAndCallback(text, genConfig) { samples ->
-          try {
-            if (generation.get() != myGeneration) return@generateWithConfigAndCallback 0
-            if (samples.isNotEmpty()) {
-              // Copy into an ArrayBuffer for JS.
-              val buffer = ArrayBuffer.allocate(samples.size * 4) // Float = 4 bytes
-              buffer.getBuffer(false).order(ByteOrder.nativeOrder()).asFloatBuffer().put(samples)
-              onAudioChunk(buffer, currentSampleRate)
-
-              if (playbackEnabled) {
-                framesWritten += samples.size
-                try {
-                  playbackExecutor.execute {
-                    if (generation.get() != myGeneration) return@execute
-                    val track = audioTrack ?: return@execute
-                    try {
-                      track.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
-                    } catch (e: IllegalStateException) {
-                      // Track was released underneath us — drop the chunk.
-                    }
-                  }
-                } catch (e: RejectedExecutionException) {
-                  // destroy() already shut the executor down.
-                }
-              }
-            }
-            1
-          } catch (t: Throwable) {
-            0
-          }
+      val callback = SherpaAudioCallback { samples ->
+        try {
+          if (generation.get() != myGeneration) return@SherpaAudioCallback 0
+          if (samples.isNotEmpty()) deliver(samples)
+          1
+        } catch (t: Throwable) {
+          0
         }
+      }
+      val audio = try {
+        ttsInstance.generateWithConfigAndCallback(text, genConfig, callback)
       } finally {
         isSpeaking = false
       }
 
       // Suppress callbacks for an utterance that stop()/destroy() superseded.
       if (generation.get() != myGeneration) return@async
+
+      // Not every model family streams: as of sherpa-onnx 2.0.1, Kitten never
+      // calls the callback and only returns the finished utterance.
+      if (samplesProduced == 0L && audio.samples.isNotEmpty()) deliver(audio.samples)
+
+      if (samplesProduced == 0L) throw IllegalStateException(NO_AUDIO_MESSAGE)
 
       onGenerated()
 
@@ -327,4 +351,31 @@ class HybridTTS : HybridTTSSpec() {
       tts = null
     }
   }
+
+  private companion object {
+    // sherpa-onnx returns empty audio rather than an error when its frontend
+    // can't turn the text into tokens; without this check speak() would
+    // "succeed" in silence.
+    const val NO_AUDIO_MESSAGE =
+      "The model produced no audio for this text. sherpa-onnx 2.x turns text into " +
+        "phonemes with a lexicon: set files.lexicon (or put lexicon.txt in the model " +
+        "directory). Words missing from the lexicon are skipped, so text made only of " +
+        "unknown words is silent too."
+  }
+}
+
+/**
+ * The streaming callback handed to sherpa's JNI. It has to be a kept class, not
+ * a lambda: the JNI looks the method up as `invoke([F)Ljava/lang/Integer;`,
+ * which only a class-backed function object declares. Kotlin 2 compiles lambdas
+ * through invokedynamic, leaving just the erased `invoke(Object)`, and R8 is
+ * free to rename a method nothing in Kotlin calls. The failed lookup leaves a
+ * NoSuchMethodError pending and the next JNI call aborts the process.
+ */
+@Keep
+@DoNotStrip
+private class SherpaAudioCallback(
+  private val onSamples: (FloatArray) -> Int
+) : (FloatArray) -> Int {
+  override fun invoke(samples: FloatArray): Int = onSamples(samples)
 }

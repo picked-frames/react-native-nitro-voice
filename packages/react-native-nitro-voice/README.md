@@ -43,7 +43,7 @@ Then run:
 cd ios && pod install
 ```
 
-CocoaPods downloads the sherpa-onnx XCFrameworks from the upstream GitHub release automatically on first install — about 74 MiB over the wire, expanding to roughly 370 MB on disk. No manual framework management required.
+CocoaPods downloads the sherpa-onnx and onnxruntime XCFrameworks from their upstream GitHub releases automatically on first install — about 48 MiB over the wire, expanding to roughly 190 MB on disk. No manual framework management required.
 
 ### Android Setup
 
@@ -93,10 +93,26 @@ All types also need a tokens file. `whisper` needs `language`; `sense_voice` acc
 
 | Type | Files |
 |------|-------|
-| `vits` | model, tokens, optional lexicon, optional espeak data dir |
-| `kokoro` | model, voices, tokens, espeak data dir |
-| `kitten` | model, voices, tokens, espeak data dir — nano build is ~25 MB |
-| `matcha` | acoustic model, vocoder, tokens, optional espeak data dir |
+| `vits` | model, tokens, lexicon |
+| `kokoro` | model, voices, tokens, lexicon |
+| `kitten` | model, voices, tokens, lexicon — nano build is ~25 MB |
+| `matcha` | acoustic model, vocoder, tokens, lexicon |
+
+sherpa-onnx 2.x has no built-in phonemizer (espeak-ng was removed), so text
+reaches these models through a **lexicon** that maps words to phonemes. Most
+model-zoo voices don't ship one. sherpa-onnx publishes a shared English lexicon,
+[`lexicon-en-us.txt`](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt)
+(6 MiB), for its English VITS/Piper, Kokoro, Kitten and Matcha voices. Drop it
+into the model directory and it is found automatically (`lexicon.txt`, or a
+single `lexicon*.txt`), or set `files.lexicon` — an absolute path lets several
+voices share one copy, and a comma-separated list loads more than one.
+
+Words missing from the lexicon are skipped rather than spelled out, so names and
+rare words can drop out of the audio. `speak()` rejects when nothing at all could
+be pronounced, which is also what a missing lexicon looks like.
+
+Kitten doesn't stream in sherpa-onnx 2.0.1: the whole utterance is generated
+first and `onAudioChunk` fires once.
 
 ### VAD Model
 
@@ -118,7 +134,7 @@ accuracy numbers do not transfer (the latency advantage is architectural and doe
 
 Because models aren't bundled, your app fetches them at runtime, stores them in a writable directory on-device (e.g. `RNFS.DocumentDirectoryPath`), and passes those local paths to `NitroSTT.create`, `NitroTTS.create`, and `startVADGated`. There's no prescribed transport — obtain the model files from the [sherpa-onnx model zoo](https://k2-fsa.github.io/sherpa-onnx/), host them wherever you like, and download them on first launch.
 
-The [example app](https://github.com/picked-frames/react-native-nitro-voice/blob/main/example/App.tsx) is a complete, working reference for this. On launch it checks whether the files already exist with `RNFS.exists`; if not, it downloads each one — streaming large `.onnx` files to disk with [`react-native-fs`](https://github.com/itinance/react-native-fs)' `downloadFile` (with a progress callback), pulling tiny text files like `tokens.txt` via a lightweight fetch, and unzipping any archives (such as Kokoro's espeak data) with [`react-native-zip-archive`](https://github.com/mockingbot/react-native-zip-archive) — then points the STT/TTS/VAD configs at the resulting directories. It serves the files from a Cloudflare R2 bucket (base URL injected via `example/.env`), and surfaces per-file progress plus a retry path in the UI. See the `MODELS_DIR` constants and the `downloadModelFile` / `checkModelsReady` helpers there for the specifics.
+The [example app](https://github.com/picked-frames/react-native-nitro-voice/tree/main/example) is a complete, working reference for this. Its catalog (`example/src/catalog/`) lists upstream model-zoo bundles, repacked from `.tar.bz2` to `.zip` with their filenames unchanged, and downloads each one with [`react-native-fs`](https://github.com/itinance/react-native-fs)' `downloadFile` before unpacking it with [`react-native-zip-archive`](https://github.com/mockingbot/react-native-zip-archive). TTS voices fetch the shared English lexicon alongside. The library's filename resolution then finds the encoder, tokens, lexicon and so on in each directory. The files are served from a Cloudflare R2 bucket (base URL injected via `example/.env`); `example/scripts/stage-models.sh` builds that bucket's contents from the upstream releases.
 
 ## Expo (config plugin)
 
@@ -154,7 +170,7 @@ The plugin intentionally does **not** set the iOS deployment target or Android `
 ]
 ```
 
-Then run `npx expo prebuild --clean` and build a dev client. The first iOS `pod install` downloads the sherpa-onnx frameworks (~74 MiB compressed).
+Then run `npx expo prebuild --clean` and build a dev client. The first iOS `pod install` downloads the sherpa-onnx frameworks (~48 MiB compressed).
 
 ## Permissions
 
@@ -251,6 +267,9 @@ const tts = await NitroTTS.create({
   type: 'kokoro',
   speed: 1.0,
   speakerId: 0,
+  // Only needed when the lexicon isn't in modelDir — e.g. one copy shared by
+  // several voices.
+  files: { lexicon: '/path/to/lexicon-en-us.txt' },
 });
 
 console.log(`Sample rate: ${tts.sampleRate}, Speakers: ${tts.numSpeakers}`);
@@ -293,7 +312,7 @@ await tts.speak('Hello, world!', {
   onAudioChunk: (samples, sampleRate) => {
     myPlayer.enqueue(samples, sampleRate); // e.g. react-native-audio-api
   },
-  onComplete: () => console.log('Done'),
+  onDone: () => console.log('Done'),
 });
 ```
 
@@ -464,9 +483,14 @@ npm run android
 The library is MIT, but the models and the speech stack underneath it are not all
 equally permissive, and a few things are worth knowing before you ship:
 
-- **espeak-ng is GPL-3.0 and is statically linked into any sherpa-onnx build with
-  TTS enabled.** VITS, Kokoro, Kitten and Matcha all use its phoneme data. If you
-  are shipping a closed-source app, look at this before you rely on TTS.
+- **Nothing GPL is linked.** sherpa-onnx before 2.0 statically linked espeak-ng
+  (GPL-3.0) into every TTS-capable build; 2.0 removed it, and this library
+  requires 2.0. Model-zoo bundles can still contain an `espeak-ng-data`
+  directory, which 2.x ignores — delete it rather than ship it.
+- **Lexicons are data with their own terms.** sherpa-onnx hasn't published a
+  licence for the shared `lexicon-en-us.txt`; its header says it was generated
+  from CMUDict and `en_list`. Check it, or bring your own lexicon, before you
+  ship it.
 - **TEN VAD** is Apache-2.0 with an added Agora non-compete and a
   single-application deployment clause. This library does not redistribute the
   weights; fetch them yourself and read the terms.

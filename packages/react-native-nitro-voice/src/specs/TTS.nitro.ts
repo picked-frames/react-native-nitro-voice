@@ -12,8 +12,12 @@ import type { ExecutionProvider } from './Common.nitro'
 export type TTSModelType = 'vits' | 'kokoro' | 'kitten' | 'matcha'
 
 /**
- * Explicit filenames within `modelDir`, overriding the defaults.
- * `NitroTTS.create` fills this in by inspecting the directory.
+ * Model files, overriding the defaults. `NitroTTS.create` fills this in by
+ * inspecting the directory.
+ *
+ * Each entry is a filename within `modelDir` or an absolute path, so a file
+ * shared between voices (a lexicon, a Matcha vocoder) can live outside the
+ * model directory.
  */
 export interface TTSModelFiles {
   model?: string
@@ -21,9 +25,14 @@ export interface TTSModelFiles {
   voices?: string
   acousticModel?: string
   vocoder?: string
+  /**
+   * Word-to-phoneme lexicon. sherpa-onnx 2.x has no built-in phonemizer, so
+   * text input produces no audio without one. A comma-separated list loads
+   * several (e.g. one per language).
+   *
+   * Words missing from the lexicon are skipped, not spelled out.
+   */
   lexicon?: string
-  /** Directory name for espeak-ng data (usually `espeak-ng-data` or `data`). */
-  dataDir?: string
 }
 
 export interface TTSConfig {
@@ -39,7 +48,7 @@ export interface TTSConfig {
    * play the same audio twice.
    */
   playback?: boolean
-  /** Filenames within `modelDir`. Resolved automatically when omitted. */
+  /** Model files. Resolved automatically when omitted. */
   files?: TTSModelFiles
   /** Execution provider (default: `cpu`). */
   provider?: ExecutionProvider
@@ -65,6 +74,9 @@ export interface TTS
    *   the microphone or tearing the engine down. When `playback` is false
    *   there is nothing to wait for, so it fires immediately after
    *   `onGenerated`.
+   *
+   * Rejects if the model produced no audio — almost always a missing lexicon,
+   * or text made entirely of words the lexicon doesn't contain.
    */
   speak(
     text: string,

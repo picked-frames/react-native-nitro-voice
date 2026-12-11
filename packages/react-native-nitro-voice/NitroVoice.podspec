@@ -29,7 +29,7 @@ Pod::Spec.new do |s|
 
   s.dependency 'React-jsi'
   s.dependency 'React-callinvoker'
-  s.dependency 'sherpa-onnx-ios', '1.13.8'
+  s.dependency 'sherpa-onnx-ios', '2.0.1'
   install_modules_dependencies(s)
 
   current_public_header_files = Array(s.attributes_hash['public_header_files'])

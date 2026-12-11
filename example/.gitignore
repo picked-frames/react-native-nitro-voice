@@ -29,3 +29,6 @@ yarn-error.*
 
 # TypeScript
 *.tsbuildinfo
+
+# Model bucket staging (scripts/stage-models.sh)
+.r2-staging/

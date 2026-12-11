@@ -144,6 +144,6 @@ dependencies {
   // directly: since v1.13.8 the root `com.github.k2-fsa:sherpa-onnx` coordinate
   // is an aggregate that also pulls the desktop JVM jar and native libs,
   // which duplicate the AAR's classes.
-  implementation "com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v1.13.8"
+  implementation "com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v2.0.1"
 }
 

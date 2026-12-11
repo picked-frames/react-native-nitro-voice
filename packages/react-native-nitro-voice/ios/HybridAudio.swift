@@ -32,7 +32,7 @@ class HybridAudio: HybridAudioSpec, @unchecked Sendable {
   ) throws -> Promise<Void> {
     return Promise.async {
       guard self.isInitialized else {
-        throw NSError(domain: "Audio", code: 1, userInfo: [NSLocalizedDescriptionKey: "Not initialized. Call initialize() first."])
+        throw RuntimeError.error(withMessage: "Not initialized. Call initialize() first.")
       }
       // Replace any previous session rather than stacking taps.
       self.capture?.stop()

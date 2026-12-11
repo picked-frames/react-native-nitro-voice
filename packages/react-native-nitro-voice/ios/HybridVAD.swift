@@ -58,7 +58,7 @@ class HybridVAD: HybridVADSpec, @unchecked Sendable {
 
       self.vad = SherpaOnnxCreateVoiceActivityDetector(&vadConfig, 30)
       guard self.vad != nil else {
-        throw NSError(domain: "VAD", code: 1, userInfo: [NSLocalizedDescriptionKey: "Failed to create VAD. Check the model file at: \(config.modelPath) — and that it matches model type '\(model == .ten ? "ten" : "silero")'."])
+        throw RuntimeError.error(withMessage: "Failed to create VAD. Check the model file at: \(config.modelPath) — and that it matches model type '\(model == .ten ? "ten" : "silero")'.")
       }
       self.configuredWindowSize = Int(window)
     }

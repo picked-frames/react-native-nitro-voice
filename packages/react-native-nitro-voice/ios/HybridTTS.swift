@@ -76,8 +76,13 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
       let modelDir = config.modelDir
       let files = config.files
       let fm = FileManager.default
+      // Absolute paths pass through so shared files (a lexicon, a vocoder) can
+      // live outside the model directory.
+      func resolve(_ name: String) -> String {
+        return name.hasPrefix("/") ? name : "\(modelDir)/\(name)"
+      }
       func path(_ override: String?, _ fallback: String) -> String {
-        return "\(modelDir)/\(override ?? fallback)"
+        return resolve(override ?? fallback)
       }
 
       var ttsConfig = SherpaOnnxOfflineTtsConfig()
@@ -88,56 +93,53 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
 
       ttsLog.info("TTS initialize — modelDir: \(modelDir)")
 
-      // espeak-ng data lives in a subdirectory whose name varies by bundle.
-      let dataDir: String? = {
-        if let name = files?.dataDir { return "\(modelDir)/\(name)" }
-        return ["espeak-ng-data", "data"]
-          .map { "\(modelDir)/\($0)" }
-          .first(where: { fm.fileExists(atPath: $0) })
-      }()
-      ttsLog.info("espeak data dir: \(dataDir ?? "NOT FOUND")")
-
       let tokens = path(files?.tokens, "tokens.txt")
       let lengthScale = 1.0 / Float(config.speed ?? 1.0)
+
+      // sherpa-onnx 2.x has no built-in phonemizer, so the lexicon is the text
+      // frontend for every model family. An explicit one is passed through even
+      // if missing, so sherpa's config validation rejects it at init instead of
+      // every speak() producing silence.
+      let lexicon: String = {
+        if let explicit = files?.lexicon {
+          return explicit
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .map(resolve)
+            .joined(separator: ",")
+        }
+        let fallback = "\(modelDir)/lexicon.txt"
+        return fm.fileExists(atPath: fallback) ? fallback : ""
+      }()
+      ttsLog.info("lexicon: \(lexicon.isEmpty ? "none" : lexicon)")
 
       switch config.type {
       case .vits:
         ttsConfig.model.vits.model = Self.toCString(path(files?.model, "model.onnx"))
         ttsConfig.model.vits.tokens = Self.toCString(tokens)
-        if let dataDir = dataDir {
-          ttsConfig.model.vits.data_dir = Self.toCString(dataDir)
-        }
+        ttsConfig.model.vits.lexicon = Self.toCString(lexicon)
         ttsConfig.model.vits.length_scale = lengthScale
-        let lexiconPath = path(files?.lexicon, "lexicon.txt")
-        if fm.fileExists(atPath: lexiconPath) {
-          ttsConfig.model.vits.lexicon = Self.toCString(lexiconPath)
-        }
 
       case .kokoro:
         ttsConfig.model.kokoro.model = Self.toCString(path(files?.model, "model.onnx"))
         ttsConfig.model.kokoro.voices = Self.toCString(path(files?.voices, "voices.bin"))
         ttsConfig.model.kokoro.tokens = Self.toCString(tokens)
-        if let dataDir = dataDir {
-          ttsConfig.model.kokoro.data_dir = Self.toCString(dataDir)
-        }
+        ttsConfig.model.kokoro.lexicon = Self.toCString(lexicon)
         ttsConfig.model.kokoro.length_scale = lengthScale
 
       case .kitten:
         ttsConfig.model.kitten.model = Self.toCString(path(files?.model, "model.onnx"))
         ttsConfig.model.kitten.voices = Self.toCString(path(files?.voices, "voices.bin"))
         ttsConfig.model.kitten.tokens = Self.toCString(tokens)
-        if let dataDir = dataDir {
-          ttsConfig.model.kitten.data_dir = Self.toCString(dataDir)
-        }
+        ttsConfig.model.kitten.lexicon = Self.toCString(lexicon)
         ttsConfig.model.kitten.length_scale = lengthScale
 
       case .matcha:
         ttsConfig.model.matcha.acoustic_model = Self.toCString(path(files?.acousticModel, "acoustic_model.onnx"))
         ttsConfig.model.matcha.vocoder = Self.toCString(path(files?.vocoder, "vocoder.onnx"))
         ttsConfig.model.matcha.tokens = Self.toCString(tokens)
-        if let dataDir = dataDir {
-          ttsConfig.model.matcha.data_dir = Self.toCString(dataDir)
-        }
+        ttsConfig.model.matcha.lexicon = Self.toCString(lexicon)
         ttsConfig.model.matcha.length_scale = lengthScale
       }
 
@@ -148,7 +150,7 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
 
       self.tts = SherpaOnnxCreateOfflineTts(&ttsConfig)
       guard self.tts != nil else {
-        throw NSError(domain: "TTS", code: 1, userInfo: [NSLocalizedDescriptionKey: "Failed to create the TTS engine from the model files in \(modelDir)."])
+        throw RuntimeError.error(withMessage: "Failed to create the TTS engine from the model files in \(modelDir).")
       }
 
       let sr = Double(SherpaOnnxOfflineTtsSampleRate(self.tts!))
@@ -214,7 +216,7 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
   ) throws -> Promise<Void> {
     return Promise.async {
       guard let tts = self.tts else {
-        throw NSError(domain: "TTS", code: 2, userInfo: [NSLocalizedDescriptionKey: "Not initialized. Call initialize() first."])
+        throw RuntimeError.error(withMessage: "Not initialized. Call initialize() first.")
       }
 
       let myGeneration = self.bumpGeneration()
@@ -259,41 +261,42 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
           guard ctx.isCurrent() else { return 0 }
 
           if let samplesPtr = samplesPtr, count > 0 {
-            let frameCount = Int(count)
-
-            if let format = ctx.audioFormat,
-               let pcmBuffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frameCount)),
-               let channelData = pcmBuffer.floatChannelData {
-              pcmBuffer.frameLength = AVAudioFrameCount(frameCount)
-              memcpy(channelData[0], samplesPtr, frameCount * MemoryLayout<Float>.size)
-              ctx.schedule(pcmBuffer)
-            }
-
-            // JS callback with a copy of the samples
-            let bufferSize = frameCount * MemoryLayout<Float>.size
-            let buffer = ArrayBuffer.allocate(size: bufferSize)
-            memcpy(buffer.data, samplesPtr, bufferSize)
-            DispatchQueue.main.async {
-              ctx.onChunk(buffer, ctx.sampleRate)
-            }
+            ctx.deliver(samplesPtr, count: Int(count))
           }
           return 1
         },
         contextPtr
       )
 
-      Unmanaged<TTSCallbackContext>.fromOpaque(contextPtr).release()
+      let ctx = Unmanaged<TTSCallbackContext>.fromOpaque(contextPtr).takeRetainedValue()
 
       // The C API allocates and returns the whole utterance even when a progress
       // callback is supplied — not freeing it leaks every generated sample.
-      if let generated = generated {
-        SherpaOnnxDestroyOfflineTtsGeneratedAudio(generated)
+      // It returns NULL when nothing was generated.
+      defer {
+        if let generated = generated {
+          SherpaOnnxDestroyOfflineTtsGeneratedAudio(generated)
+        }
       }
 
       self.isSpeaking = false
 
       // Suppress callbacks for an utterance that stop()/destroy() superseded.
       guard self.currentGeneration() == myGeneration else { return }
+
+      // Not every model family streams: as of sherpa-onnx 2.0.1, Kitten never
+      // calls the callback and only returns the finished utterance.
+      if ctx.delivered == 0, let audio = generated, audio.pointee.n > 0,
+         let samples = audio.pointee.samples {
+        ctx.deliver(samples, count: Int(audio.pointee.n))
+      }
+
+      // sherpa-onnx returns empty audio rather than an error when its frontend
+      // can't turn the text into tokens; without this check speak() would
+      // "succeed" in silence.
+      guard ctx.delivered > 0 else {
+        throw RuntimeError.error(withMessage: Self.noAudioMessage)
+      }
 
       DispatchQueue.main.async { onGenerated() }
 
@@ -380,6 +383,12 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
 
   // MARK: - Helpers
 
+  private static let noAudioMessage =
+    "The model produced no audio for this text. sherpa-onnx 2.x turns text into " +
+    "phonemes with a lexicon: set files.lexicon (or put lexicon.txt in the model " +
+    "directory). Words missing from the lexicon are skipped, so text made only of " +
+    "unknown words is silent too."
+
   private static func toCString(_ string: String) -> UnsafePointer<CChar>? {
     return (string as NSString).utf8String
   }
@@ -394,6 +403,31 @@ private class TTSCallbackContext {
   let schedule: (AVAudioPCMBuffer) -> Void
   let playerNode: AVAudioPlayerNode?
   let audioFormat: AVAudioFormat?
+  /// Samples handed out so far. Only touched on the generating thread.
+  private(set) var delivered = 0
+
+  /// Hands one chunk to the player and to JS. `samples` belongs to sherpa and is
+  /// only valid during the call, so both destinations get copies.
+  func deliver(_ samples: UnsafePointer<Float>, count: Int) {
+    delivered += count
+    let byteCount = count * MemoryLayout<Float>.size
+
+    if let format = audioFormat,
+       let pcmBuffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count)),
+       let channelData = pcmBuffer.floatChannelData {
+      pcmBuffer.frameLength = AVAudioFrameCount(count)
+      memcpy(channelData[0], samples, byteCount)
+      schedule(pcmBuffer)
+    }
+
+    let buffer = ArrayBuffer.allocate(size: byteCount)
+    memcpy(buffer.data, samples, byteCount)
+    let onChunk = self.onChunk
+    let sampleRate = self.sampleRate
+    DispatchQueue.main.async {
+      onChunk(buffer, sampleRate)
+    }
+  }
 
   init(
     onChunk: @escaping (ArrayBuffer, Double) -> Void,

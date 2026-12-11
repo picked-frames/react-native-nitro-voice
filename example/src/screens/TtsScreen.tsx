@@ -7,7 +7,7 @@ import { Diagnostics } from '../components/Diagnostics'
 import { ErrorCard } from '../components/ErrorCard'
 import { Badge, Button, Card, Faint, Label, Picker, Row, Slider, Stat, Toggle } from '../components/ui'
 import { ProviderPicker } from '../components/ProviderPicker'
-import { c, radius, s, type } from '../theme'
+import { radius, s, useAppTheme } from '../theme'
 import { ms } from '../lib/format'
 import { log } from '../lib/log'
 import { setSetting, useSettings } from '../lib/settings'
@@ -23,6 +23,7 @@ const DEFAULT_TEXT =
  * finishes roughly ten times before the audio does.
  */
 export function TtsScreen() {
+  const { c } = useAppTheme()
   const settings = useSettings()
   useModelStates()
 
@@ -136,7 +137,7 @@ export function TtsScreen() {
   const audioSeconds = tts && tts.sampleRate > 0 ? samples / tts.sampleRate : 0
 
   return (
-    <Screen title="Text to speech" subtitle="Streaming synthesis, played on device.">
+    <Screen subtitle="Streaming synthesis, played on device.">
       <Picker
         label="Voice"
         value={settings.ttsModelId}
@@ -153,14 +154,12 @@ export function TtsScreen() {
           multiline
           style={{
             color: c.text,
-            fontSize: 15,
+            fontSize: 17,
             minHeight: 90,
             marginTop: s.sm,
             padding: s.md,
-            backgroundColor: c.bg,
+            backgroundColor: c.fill,
             borderRadius: radius.md,
-            borderWidth: 1,
-            borderColor: c.border,
             textAlignVertical: 'top',
           }}
           placeholder="Say something…"
@@ -184,12 +183,12 @@ export function TtsScreen() {
 
       {/* The payoff of splitting the callback: these two numbers differ a lot. */}
       {generatedMs !== undefined ? (
-        <Card tone="raised">
+        <Card>
           <Label>Timing</Label>
           <View style={{ gap: 2, marginTop: s.xs }}>
             <Stat label="First audio chunk" value={ms(firstChunkMs)} />
-            <Stat label="onGenerated (all samples produced)" value={ms(generatedMs)} tone={c.warn} />
-            <Stat label="onDone (playback finished)" value={ms(doneMs)} tone={c.accent} />
+            <Stat label="onGenerated (all samples produced)" value={ms(generatedMs)} />
+            <Stat label="onDone (playback finished)" value={ms(doneMs)} />
           </View>
           {doneMs !== undefined && generatedMs > 0 ? (
             <Faint>

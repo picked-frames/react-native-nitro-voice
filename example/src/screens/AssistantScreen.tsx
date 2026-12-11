@@ -5,12 +5,14 @@ import type { STTModelType, TTSModelType, VADModel } from 'react-native-nitro-vo
 import { Screen } from '../components/Screen'
 import { Diagnostics } from '../components/Diagnostics'
 import { ErrorCard } from '../components/ErrorCard'
+import { AudioSourcePicker } from '../components/AudioSourcePicker'
 import { Badge, Button, Card, Faint, Label, Row, Stat } from '../components/ui'
-import { c, s, type } from '../theme'
+import { s, useAppTheme } from '../theme'
 import { ms } from '../lib/format'
 import { log } from '../lib/log'
 import { ensureMicPermission } from '../lib/permissions'
 import { useSettings } from '../lib/settings'
+import { feedProgressLabel, testAudioById, useTestFeed, type ClipId } from '../lib/testAudio'
 import { modelById, readyPath, useModelStates } from '../catalog/modelStore'
 
 const SCOPE = 'assistant'
@@ -21,11 +23,12 @@ type Turn = { role: 'user' | 'assistant'; text: string; at: number }
  * The full loop: listen → (think) → speak → listen again.
  *
  * The LLM slot is deliberately a stub for now. Everything around it is the part
- * that needs proving, and it exercises the one thing that was actually broken
- * before: reopening the microphone on `onDone` rather than `onGenerated`. Do it
- * on `onGenerated` and the assistant transcribes its own voice.
+ * that needs proving: closing the microphone for the length of a reply, and
+ * reopening it on `onDone` rather than `onGenerated`. Leave it open, or reopen
+ * it on `onGenerated`, and the assistant transcribes its own voice.
  */
 export function AssistantScreen() {
+  const { c, type } = useAppTheme()
   const settings = useSettings()
   useModelStates()
 
@@ -37,6 +40,14 @@ export function AssistantScreen() {
   const stt = useRef<NitroSTT | null>(null)
   const tts = useRef<NitroTTS | null>(null)
   const turnStart = useRef(0)
+  /** From a transcript until the reply has finished playing. */
+  const responding = useRef(false)
+
+  const feed = useTestFeed(SCOPE)
+  const cancelFeed = feed.cancel // stable; `feed` itself changes every render
+  const [testAudio, setTestAudio] = useState(false)
+  const testMode = useRef(false)
+  const pendingClips = useRef<ClipId[]>([])
 
   const sttModel = modelById(settings.sttOfflineModelId)
   const sttPath = readyPath(settings.sttOfflineModelId)
@@ -47,12 +58,36 @@ export function AssistantScreen() {
   const ready = !!sttPath && !!ttsPath && !!vadPath
 
   const teardown = useCallback(async () => {
+    cancelFeed()
+    testMode.current = false
+    pendingClips.current = []
+    responding.current = false
     await stt.current?.destroy().catch(() => {})
     await tts.current?.destroy().catch(() => {})
     stt.current = null
     tts.current = null
     setPhase('idle')
-  }, [])
+  }, [cancelFeed])
+
+  const fail = (e: unknown) => {
+    const msg = e instanceof Error ? e.message : String(e)
+    setError(msg)
+    log.error(SCOPE, msg)
+  }
+
+  /**
+   * Test audio plays one clip per turn, the next only once the reply has
+   * finished, as a person taking turns would. Starts over when all have played.
+   */
+  const playNextClip = () => {
+    const engine = stt.current
+    if (!engine) return
+    if (pendingClips.current.length === 0) {
+      pendingClips.current = [...testAudioById(settings.testAudioId).clips]
+    }
+    const next = pendingClips.current.shift()!
+    feed.play((buf, rate) => engine.feedAudio(buf, rate), [next]).catch(fail)
+  }
 
   useEffect(() => {
     return () => {
@@ -66,36 +101,64 @@ export function AssistantScreen() {
     return `You said: ${utterance}`
   }
 
+  /**
+   * One turn, with the microphone closed throughout. Nothing on either
+   * platform cancels echo, so an open mic hears the reply, the VAD cuts it into
+   * an utterance, and the assistant answers itself.
+   */
   const respond = async (utterance: string) => {
+    const recogniser = stt.current
     const engine = tts.current
-    if (!engine) return
-    setPhase('thinking')
-    const tThink = Date.now()
-    const reply = await think(utterance)
-    const thinkMs = Date.now() - tThink
-    setTurns((t) => [{ role: 'assistant', text: reply, at: Date.now() }, ...t])
+    if (!recogniser || !engine) return
+    responding.current = true
 
-    setPhase('speaking')
-    const tSpeak = Date.now()
-    let ttfa: number | undefined
+    try {
+      if (!testMode.current) recogniser.stopMic()
 
-    // speakUntilDone resolves on onDone — after playback, not after generation.
-    await engine.speakUntilDone(reply, {
-      onAudioChunk: () => {
-        ttfa = ttfa ?? Date.now() - tSpeak
-      },
-    })
+      setPhase('thinking')
+      const tThink = Date.now()
+      const reply = await think(utterance)
+      const thinkMs = Date.now() - tThink
+      setTurns((t) => [{ role: 'assistant', text: reply, at: Date.now() }, ...t])
 
-    setTimings((prev) => ({
-      ...prev,
-      think: thinkMs,
-      ttfa,
-      total: Date.now() - turnStart.current,
-    }))
-    log.event(SCOPE, `turn complete in ${Date.now() - turnStart.current} ms`)
+      setPhase('speaking')
+      const tSpeak = Date.now()
+      let ttfa: number | undefined
 
-    // Safe to listen again only now.
+      // speakUntilDone resolves on onDone — after playback, not after generation.
+      await engine.speakUntilDone(reply, {
+        onAudioChunk: () => {
+          ttfa = ttfa ?? Date.now() - tSpeak
+        },
+      })
+
+      setTimings((prev) => ({
+        ...prev,
+        think: thinkMs,
+        ttfa,
+        total: Date.now() - turnStart.current,
+      }))
+      log.event(SCOPE, `turn complete in ${Date.now() - turnStart.current} ms`)
+    } catch (e) {
+      fail(e)
+    }
+
+    // Stopped mid-turn: there's nothing left to reopen.
+    if (stt.current !== recogniser) return
+
+    // Playback has finished, so the mic can't pick the reply up. Safe only now.
+    if (!testMode.current) {
+      try {
+        await recogniser.startMic()
+      } catch (e) {
+        fail(e)
+        await teardown()
+        return
+      }
+    }
+    responding.current = false
     setPhase('listening')
+    if (testMode.current && pendingClips.current.length > 0) playNextClip()
   }
 
   const start = async () => {
@@ -103,9 +166,14 @@ export function AssistantScreen() {
     setError(undefined)
     setTurns([])
     setTimings({})
+    const useTest = settings.useTestAudio
+    testMode.current = useTest
+    setTestAudio(useTest)
+    pendingClips.current = []
+    responding.current = false
 
     try {
-      await ensureMicPermission()
+      if (!useTest) await ensureMicPermission()
       tts.current = await NitroTTS.create({
         modelDir: ttsPath!,
         type: ttsModel.type as TTSModelType,
@@ -132,21 +200,26 @@ export function AssistantScreen() {
         {
           onTranscript: (text) => {
             if (!text.trim()) return
+            // Speech the VAD had already closed off before the mic stopped.
+            if (responding.current) {
+              log.event(SCOPE, `ignored while replying: "${text}"`)
+              return
+            }
             turnStart.current = Date.now()
             setTimings({ stt: undefined })
             setTurns((t) => [{ role: 'user', text, at: Date.now() }, ...t])
             log.event(SCOPE, `heard: "${text}"`)
             void respond(text)
           },
-        }
+        },
+        { mic: !useTest }
       )
 
       setPhase('listening')
       log.event(SCOPE, 'assistant running')
+      if (useTest) playNextClip()
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
-      setError(msg)
-      log.error(SCOPE, msg)
+      fail(e)
       await teardown()
     }
   }
@@ -155,8 +228,8 @@ export function AssistantScreen() {
     phase === 'listening' ? c.speech : phase === 'speaking' ? c.accent : phase === 'thinking' ? c.warn : c.textFaint
 
   return (
-    <Screen title="Assistant" subtitle="Listen, think, speak — all on device.">
-      <Card tone="raised">
+    <Screen subtitle="Listen, think, speak — all on device.">
+      <Card>
         <Row>
           <View style={{ flex: 1 }}>
             <Label>State</Label>
@@ -184,14 +257,22 @@ export function AssistantScreen() {
         <Label>Conversation</Label>
         {turns.length === 0 ? (
           <View style={{ minHeight: 80, justifyContent: 'center' }}>
-            <Faint>{phase === 'listening' ? 'Say something.' : 'Not started.'}</Faint>
+            <Faint>
+              {phase !== 'listening'
+                ? 'Not started.'
+                : !testAudio
+                  ? 'Say something.'
+                  : feed.feeding
+                    ? feedProgressLabel(feed)
+                    : 'Test audio finished.'}
+            </Faint>
           </View>
         ) : (
           <View style={{ gap: s.sm, marginTop: s.sm }}>
             {turns.slice(0, 10).map((t) => (
               <View key={t.at + t.role}>
                 <Faint>{t.role === 'user' ? 'You' : 'Assistant'}</Faint>
-                <Text style={[type.body, t.role === 'assistant' && { color: c.accent }]}>{t.text}</Text>
+                <Text style={[type.body, t.role === 'assistant' && { color: c.textDim }]}>{t.text}</Text>
               </View>
             ))}
           </View>
@@ -200,23 +281,33 @@ export function AssistantScreen() {
 
       {error ? <ErrorCard title="Could not start" error={error} /> : null}
 
-      <Button
-        title={phase === 'idle' ? 'Start' : 'Stop'}
-        variant={phase === 'idle' ? 'primary' : 'danger'}
-        disabled={!ready}
-        onPress={phase === 'idle' ? start : teardown}
-      />
+      <AudioSourcePicker locked={phase !== 'idle'} />
+
+      <Row style={{ gap: s.sm }}>
+        <Button
+          title={phase === 'idle' ? 'Start' : 'Stop'}
+          variant={phase === 'idle' ? 'primary' : 'danger'}
+          disabled={!ready}
+          onPress={phase === 'idle' ? start : teardown}
+          style={{ flex: 1 }}
+        />
+        {phase === 'listening' && testAudio && !feed.feeding ? (
+          <Button title="Play test audio" onPress={playNextClip} style={{ flex: 1 }} />
+        ) : null}
+      </Row>
 
       <Diagnostics scope={SCOPE}>
         <View style={{ gap: 2 }}>
           <Stat label="Think (stub)" value={ms(timings.think)} />
           <Stat label="Time to first audio" value={ms(timings.ttfa)} />
-          <Stat label="Turn total" value={ms(timings.total)} tone={c.accent} />
+          <Stat label="Turn total" value={ms(timings.total)} />
+          <Stat label="Input" value={(phase !== 'idle' ? testAudio : settings.useTestAudio) ? 'test audio' : 'microphone'} />
           <Stat label="Provider" value={settings.provider} />
         </View>
         <Faint>
-          The microphone reopens on onDone, not onGenerated. On onGenerated the assistant would still be
-          speaking and would transcribe itself.
+          The microphone is closed while the assistant thinks and speaks, and reopens on onDone. Nothing cancels
+          echo, so an open mic would hear the reply and the assistant would answer itself. With test audio the
+          next clip plays on onDone instead.
         </Faint>
       </Diagnostics>
     </Screen>

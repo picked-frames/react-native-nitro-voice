@@ -59,10 +59,10 @@ class HybridSTT: HybridSTTSpec, @unchecked Sendable {
   ) throws -> Promise<Void> {
     return Promise.async {
       guard let config = self.modelConfig else {
-        throw NSError(domain: "STT", code: 1, userInfo: [NSLocalizedDescriptionKey: "Not initialized. Call initialize() first."])
+        throw RuntimeError.error(withMessage: "Not initialized. Call initialize() first.")
       }
       guard Self.streamingTypes.contains(config.type) else {
-        throw NSError(domain: "STT", code: 2, userInfo: [NSLocalizedDescriptionKey: "Model type '\(config.type)' is offline-only — use startVADGated() instead of startStreaming()."])
+        throw RuntimeError.error(withMessage: "Model type '\(config.type)' is offline-only — use startVADGated() instead of startStreaming().")
       }
 
       // Stop feeding, then release any previous session.
@@ -112,15 +112,15 @@ class HybridSTT: HybridSTTSpec, @unchecked Sendable {
         // NB: the C API spells this `t_one_ctc`; the Kotlin API calls it `toneCtc`.
         recognizerConfig.model_config.t_one_ctc.model = Self.toCString(path(files?.model, "model.onnx"))
       default:
-        throw NSError(domain: "STT", code: 2, userInfo: [NSLocalizedDescriptionKey: "Model type '\(config.type)' is offline-only — use startVADGated() instead of startStreaming()."])
+        throw RuntimeError.error(withMessage: "Model type '\(config.type)' is offline-only — use startVADGated() instead of startStreaming().")
       }
 
       guard let recognizer = SherpaOnnxCreateOnlineRecognizer(&recognizerConfig) else {
-        throw NSError(domain: "STT", code: 3, userInfo: [NSLocalizedDescriptionKey: "Failed to create the streaming recognizer from the model files in \(modelDir)."])
+        throw RuntimeError.error(withMessage: "Failed to create the streaming recognizer from the model files in \(modelDir).")
       }
       guard let stream = SherpaOnnxCreateOnlineStream(recognizer) else {
         SherpaOnnxDestroyOnlineRecognizer(recognizer)
-        throw NSError(domain: "STT", code: 4, userInfo: [NSLocalizedDescriptionKey: "Failed to create the recognition stream."])
+        throw RuntimeError.error(withMessage: "Failed to create the recognition stream.")
       }
 
       // Publish the pair together — a reader must never see a new recognizer
@@ -143,10 +143,10 @@ class HybridSTT: HybridSTTSpec, @unchecked Sendable {
   ) throws -> Promise<Void> {
     return Promise.async {
       guard let config = self.modelConfig else {
-        throw NSError(domain: "STT", code: 1, userInfo: [NSLocalizedDescriptionKey: "Not initialized. Call initialize() first."])
+        throw RuntimeError.error(withMessage: "Not initialized. Call initialize() first.")
       }
       guard !Self.streamingOnlyTypes.contains(config.type) else {
-        throw NSError(domain: "STT", code: 7, userInfo: [NSLocalizedDescriptionKey: "Model type '\(config.type)' is streaming-only — use startStreaming() instead of startVADGated()."])
+        throw RuntimeError.error(withMessage: "Model type '\(config.type)' is streaming-only — use startStreaming() instead of startVADGated().")
       }
 
       sttLog.info("startVADGated — vadModelPath: \(vadConfig.modelPath)")
@@ -183,7 +183,7 @@ class HybridSTT: HybridSTTSpec, @unchecked Sendable {
       vc.debug = 0
 
       guard let vadInstance = SherpaOnnxCreateVoiceActivityDetector(&vc, 30) else {
-        throw NSError(domain: "STT", code: 5, userInfo: [NSLocalizedDescriptionKey: "Failed to create the VAD from \(vadConfig.modelPath)."])
+        throw RuntimeError.error(withMessage: "Failed to create the VAD from \(vadConfig.modelPath).")
       }
       sttLog.info("VAD created OK — window \(window)")
 
@@ -246,12 +246,12 @@ class HybridSTT: HybridSTTSpec, @unchecked Sendable {
         offlineConfig.model_config.telespeech_ctc = Self.toCString(singleFile)
       case .zipformer2Ctc, .toneCtc:
         SherpaOnnxDestroyVoiceActivityDetector(vadInstance)
-        throw NSError(domain: "STT", code: 7, userInfo: [NSLocalizedDescriptionKey: "Model type '\(config.type)' is streaming-only — use startStreaming() instead of startVADGated()."])
+        throw RuntimeError.error(withMessage: "Model type '\(config.type)' is streaming-only — use startStreaming() instead of startVADGated().")
       }
 
       guard let offline = SherpaOnnxCreateOfflineRecognizer(&offlineConfig) else {
         SherpaOnnxDestroyVoiceActivityDetector(vadInstance)
-        throw NSError(domain: "STT", code: 6, userInfo: [NSLocalizedDescriptionKey: "Failed to create the offline recognizer from the model files in \(modelDir)."])
+        throw RuntimeError.error(withMessage: "Failed to create the offline recognizer from the model files in \(modelDir).")
       }
       sttLog.info("offline recognizer created OK")
 

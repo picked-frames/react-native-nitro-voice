@@ -8,8 +8,10 @@ export type ModelKind = 'stt' | 'tts' | 'vad' | 'llm'
  * Archives are hosted with their **upstream filenames unchanged**. The library
  * resolves which file is the encoder, which is int8 and so on, so the catalog is
  * an integration test for that resolver rather than a way to dodge it. Archives
- * are repacked from .tar.bz2 to .zip only because React Native can't read bz2
- * without another native dependency — the inner names are untouched.
+ * are repacked from .tar.bz2 to .zip because React Native can't read bz2
+ * without another native dependency, and `espeak-ng-data` is dropped because
+ * sherpa-onnx 2.x ignores it (it is also GPL-3.0). Nothing else changes — see
+ * `scripts/stage-models.sh`.
  */
 export interface CatalogModel {
   id: string
@@ -24,6 +26,14 @@ export interface CatalogModel {
   license: string
   /** Surfaced in the UI — e.g. Whisper's silence hallucinations. */
   notes?: string
+
+  /**
+   * Separately published upstream files saved into the same directory after
+   * the main download, under their upstream names — e.g. the shared English
+   * lexicon that sherpa-onnx 2.x voices need, which upstream publishes once
+   * rather than inside each voice's bundle. Counted in `sizeBytes`.
+   */
+  extras?: { url: string; as: string; sizeBytes: number; upstream?: string }[]
 
   download:
     | {

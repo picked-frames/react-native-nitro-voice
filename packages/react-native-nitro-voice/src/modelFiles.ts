@@ -131,18 +131,25 @@ export function resolveTTSFiles(
       names.find((n) => n.toLowerCase().includes('voices'))
   }
 
-  const lexicon = names.find((n) => n.toLowerCase() === 'lexicon.txt')
-  if (lexicon) out.lexicon = lexicon
-
-  // espeak-ng data lives in a subdirectory whose name varies by bundle.
-  for (const candidate of ['espeak-ng-data', 'data']) {
-    if (fs().isDirectory(`${modelDir}/${candidate}`)) {
-      out.dataDir = candidate
-      break
-    }
-  }
+  // Set even when nothing matches, so a missing lexicon shows up as a gap in
+  // the resolved files rather than as silence at speak() time.
+  out.lexicon = pickLexicon(names)
 
   return { ...out, ...stripUndefined(overrides) }
+}
+
+/**
+ * `lexicon.txt`, else the only `lexicon*.txt` (e.g. upstream's shared
+ * `lexicon-en-us.txt` dropped next to a voice). Bundles with several — Kokoro
+ * multi-lang ships one per language — are left to `files.lexicon`, because
+ * which ones to load depends on the languages being spoken.
+ */
+function pickLexicon(names: string[]): string | undefined {
+  const candidates = names.filter((n) => /^lexicon.*\.txt$/i.test(n))
+  return (
+    candidates.find((n) => n.toLowerCase() === 'lexicon.txt') ??
+    (candidates.length === 1 ? candidates[0] : undefined)
+  )
 }
 
 function stripUndefined<T extends object>(o?: T): Partial<T> {

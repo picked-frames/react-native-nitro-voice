@@ -1,7 +1,12 @@
-import React, { useEffect, useState } from 'react'
-import { BackHandler, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native'
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
-import { c, radius, s, type } from './src/theme'
+import React, { useEffect, useMemo } from 'react'
+import { Animated, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native'
+import { DarkTheme, DefaultTheme, NavigationContainer, type Theme } from '@react-navigation/native'
+import {
+  createNativeStackNavigator,
+  type NativeStackScreenProps,
+} from '@react-navigation/native-stack'
+import { makeStyles, radius, s, useAppTheme } from './src/theme'
+import { PageTitleProvider, useCollapsingTitle } from './src/components/Screen'
 import { loadSettings } from './src/lib/settings'
 import { log } from './src/lib/log'
 import { refreshCatalog, scanInstalled } from './src/catalog/modelStore'
@@ -15,62 +20,81 @@ import { AudioTapScreen } from './src/screens/AudioTapScreen'
 import { AssistantScreen } from './src/screens/AssistantScreen'
 import { AboutScreen } from './src/screens/AboutScreen'
 
-/**
- * A hand-rolled router rather than react-navigation.
- *
- * Eight flat screens don't need a navigation library, and every native
- * dependency avoided is one fewer thing that can break a build. If this app
- * grows nested navigation, swap it out then.
- */
-type Route =
-  | 'home'
-  | 'models'
-  | 'stt-streaming'
-  | 'stt-vad'
-  | 'tts'
-  | 'vad'
-  | 'audio'
-  | 'assistant'
-  | 'about'
+type RootStack = {
+  Home: undefined
+  Assistant: undefined
+  SttStreaming: undefined
+  SttVad: undefined
+  Tts: undefined
+  Vad: undefined
+  AudioTap: undefined
+  Models: undefined
+  About: undefined
+}
 
-const SECTIONS: { route: Route; title: string; blurb: string; tag: string }[] = [
+type Section = {
+  route: Exclude<keyof RootStack, 'Home'>
+  title: string
+  blurb: string
+  component: React.ComponentType
+}
+
+/** Home is a grouped list, like Settings. Titles here are also the header titles. */
+const GROUPS: { header: string; rows: Section[] }[] = [
   {
-    route: 'assistant',
-    title: 'Assistant',
-    blurb: 'The whole loop — listen, think, speak — entirely on device.',
-    tag: 'demo',
+    header: 'Demo',
+    rows: [
+      {
+        route: 'Assistant',
+        title: 'Assistant',
+        blurb: 'Listen, think and speak, entirely on device.',
+        component: AssistantScreen,
+      },
+    ],
   },
   {
-    route: 'stt-streaming',
-    title: 'Streaming speech to text',
-    blurb: 'Partial results as you talk. Native callbacks, no polling.',
-    tag: 'stt',
+    header: 'Features',
+    rows: [
+      {
+        route: 'SttStreaming',
+        title: 'Streaming Speech to Text',
+        blurb: 'Partial results as you talk.',
+        component: SttStreamingScreen,
+      },
+      {
+        route: 'SttVad',
+        title: 'VAD-Gated Speech to Text',
+        blurb: 'Transcribe each utterance after a pause.',
+        component: SttVadScreen,
+      },
+      { route: 'Tts', title: 'Text to Speech', blurb: 'Streaming synthesis and playback.', component: TtsScreen },
+      {
+        route: 'Vad',
+        title: 'Voice Activity Detection',
+        blurb: 'Speech boundaries, Silero and TEN.',
+        component: VadScreen,
+      },
+      {
+        route: 'AudioTap',
+        title: 'Microphone Tap',
+        blurb: 'Raw capture with nothing attached.',
+        component: AudioTapScreen,
+      },
+    ],
   },
   {
-    route: 'stt-vad',
-    title: 'VAD-gated speech to text',
-    blurb: 'Wait for a pause, then transcribe the whole utterance.',
-    tag: 'stt',
+    header: 'Setup',
+    rows: [
+      { route: 'Models', title: 'Models', blurb: 'Download, inspect and delete.', component: ModelsScreen },
+      { route: 'About', title: 'About', blurb: 'Versions and licences.', component: AboutScreen },
+    ],
   },
-  { route: 'tts', title: 'Text to speech', blurb: 'Streaming synthesis and playback.', tag: 'tts' },
-  {
-    route: 'vad',
-    title: 'Voice activity detection',
-    blurb: 'Speech boundaries on their own. Silero and TEN.',
-    tag: 'vad',
-  },
-  {
-    route: 'audio',
-    title: 'Microphone tap',
-    blurb: 'Raw capture with no recogniser attached.',
-    tag: 'audio',
-  },
-  { route: 'models', title: 'Models', blurb: 'Download, inspect, delete.', tag: 'setup' },
-  { route: 'about', title: 'About', blurb: 'Versions and licences.', tag: 'info' },
 ]
 
+const Stack = createNativeStackNavigator<RootStack>()
+
 export default function App() {
-  const [route, setRoute] = useState<Route>('home')
+  const { c, dark } = useAppTheme()
 
   useEffect(() => {
     log.info('app', 'starting up')
@@ -80,121 +104,103 @@ export default function App() {
       .catch((e) => log.error('app', String(e)))
   }, [])
 
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (route === 'home') return false
-      setRoute('home')
-      return true
-    })
-    return () => sub.remove()
-  }, [route])
+  const navTheme: Theme = useMemo(() => {
+    const base = dark ? DarkTheme : DefaultTheme
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        primary: c.accent,
+        background: c.bg,
+        card: c.bg,
+        text: c.text,
+        border: c.border,
+      },
+    }
+  }, [c, dark])
 
   return (
-    <SafeAreaProvider>
-      <StatusBar barStyle="light-content" backgroundColor={c.bg} />
-      <View style={{ flex: 1, backgroundColor: c.bg }}>
-        {route === 'home' ? (
-          <Home onNavigate={setRoute} />
-        ) : (
-          <View style={{ flex: 1 }}>
-            <ScreenFor route={route} />
-            <BackBar onBack={() => setRoute('home')} />
-          </View>
+    <NavigationContainer theme={navTheme}>
+      <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
+      <Stack.Navigator
+        // Screens draw their own title, level with their content (see useCollapsingTitle).
+        screenLayout={({ children, options }) => (
+          <PageTitleProvider value={options.title ?? ''}>{children}</PageTitleProvider>
         )}
-      </View>
-    </SafeAreaProvider>
-  )
-}
-
-function ScreenFor({ route }: { route: Route }) {
-  switch (route) {
-    case 'models':
-      return <ModelsScreen />
-    case 'stt-streaming':
-      return <SttStreamingScreen />
-    case 'stt-vad':
-      return <SttVadScreen />
-    case 'tts':
-      return <TtsScreen />
-    case 'vad':
-      return <VadScreen />
-    case 'audio':
-      return <AudioTapScreen />
-    case 'assistant':
-      return <AssistantScreen />
-    case 'about':
-      return <AboutScreen />
-    default:
-      return null
-  }
-}
-
-function Home({ onNavigate }: { onNavigate: (r: Route) => void }) {
-  const insets = useSafeAreaInsets()
-  return (
-    <View style={{ flex: 1, paddingTop: insets.top + s.xl, paddingHorizontal: s.lg }}>
-      <View style={{ marginBottom: s.xl }}>
-        <Text style={st.wordmark}>nitro·voice</Text>
-        <Text style={[type.dim, { marginTop: s.xs }]}>
-          Offline speech for React Native. Everything below runs on this device.
-        </Text>
-      </View>
-
-      <View style={{ gap: s.sm }}>
-        {SECTIONS.map((sec) => (
-          <Pressable
-            key={sec.route}
-            onPress={() => onNavigate(sec.route)}
-            style={({ pressed }) => [st.card, pressed && { borderColor: c.accent, opacity: 0.9 }]}
-          >
-            <View style={{ flex: 1 }}>
-              <Text style={type.heading}>{sec.title}</Text>
-              <Text style={type.faint}>{sec.blurb}</Text>
-            </View>
-            <Text style={st.tag}>{sec.tag}</Text>
-          </Pressable>
+        screenOptions={{
+          headerShadowVisible: false,
+          contentStyle: { backgroundColor: c.bg },
+        }}
+      >
+        <Stack.Screen name="Home" component={Home} options={{ title: 'Nitro Voice' }} />
+        {GROUPS.flatMap((g) => g.rows).map((row) => (
+          <Stack.Screen key={row.route} name={row.route} component={row.component} options={{ title: row.title }} />
         ))}
-      </View>
-    </View>
+      </Stack.Navigator>
+    </NavigationContainer>
   )
 }
 
-function BackBar({ onBack }: { onBack: () => void }) {
-  const insets = useSafeAreaInsets()
+function Home({ navigation }: NativeStackScreenProps<RootStack, 'Home'>) {
+  const { c, type } = useAppTheme()
+  const st = useSt()
+  const { heading, scrollProps } = useCollapsingTitle()
+
   return (
-    <View style={[st.backBar, { paddingBottom: insets.bottom || s.md }]}>
-      <Pressable onPress={onBack} style={({ pressed }) => [st.backBtn, pressed && { opacity: 0.6 }]}>
-        <Text style={{ color: c.accent, fontSize: 15, fontWeight: '700' }}>‹ All sections</Text>
-      </Pressable>
-    </View>
+    <Animated.ScrollView
+      {...scrollProps}
+      style={{ flex: 1, backgroundColor: c.bg }}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={{ padding: s.lg, paddingTop: s.sm, paddingBottom: s.xxl }}
+    >
+      {heading}
+      <Text style={[type.faint, st.intro]}>
+        Offline speech for React Native. Everything here runs on this device.
+      </Text>
+
+      {GROUPS.map((group) => (
+        <View key={group.header} style={{ marginBottom: s.xl }}>
+          <Text style={[type.faint, st.groupHeader]}>{group.header}</Text>
+          <View style={st.group}>
+            {group.rows.map((row, i) => (
+              <Pressable
+                key={row.route}
+                onPress={() => navigation.navigate(row.route)}
+                accessibilityRole="button"
+                style={({ pressed }) => [st.row, pressed && { backgroundColor: c.fill }]}
+              >
+                <View style={[st.rowInner, i > 0 && st.rowDivider]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={type.body}>{row.title}</Text>
+                    <Text style={type.faint}>{row.blurb}</Text>
+                  </View>
+                  <Text style={[st.chevron, { color: c.textFaint }]}>›</Text>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ))}
+    </Animated.ScrollView>
   )
 }
 
-const st = StyleSheet.create({
-  wordmark: { fontSize: 30, fontWeight: '800', color: c.text, letterSpacing: -1 },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: s.md,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
-    borderRadius: radius.lg,
-    padding: s.lg,
-  },
-  tag: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    color: c.textFaint,
-    textTransform: 'uppercase',
-  },
-  backBar: {
-    borderTopWidth: 1,
-    borderTopColor: c.border,
-    backgroundColor: c.surface,
-    paddingHorizontal: s.lg,
-    paddingTop: s.md,
-  },
-  backBtn: { paddingVertical: s.xs },
-})
+const useSt = makeStyles((c) =>
+  StyleSheet.create({
+    intro: { paddingHorizontal: s.lg, marginTop: s.xs, marginBottom: s.lg },
+    groupHeader: { paddingHorizontal: s.lg, marginBottom: s.xs },
+    group: { backgroundColor: c.surface, borderRadius: radius.lg, overflow: 'hidden' },
+    row: { paddingLeft: s.lg },
+    rowInner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: s.sm,
+      paddingRight: s.lg,
+      paddingVertical: s.md,
+      minHeight: 44,
+    },
+    // Inset separator, starting at the text like a native grouped list.
+    rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+    chevron: { fontSize: 22, marginTop: -2 },
+  })
+)

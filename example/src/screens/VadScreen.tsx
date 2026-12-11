@@ -5,11 +5,13 @@ import type { VADModel } from 'react-native-nitro-voice'
 import { Screen } from '../components/Screen'
 import { Diagnostics } from '../components/Diagnostics'
 import { ErrorCard } from '../components/ErrorCard'
-import { Button, Card, Faint, Label, Picker, ProgressBar, Slider, Stat } from '../components/ui'
-import { c, s, type } from '../theme'
+import { Button, Card, Faint, Label, Picker, ProgressBar, Row, Slider, Stat } from '../components/ui'
+import { AudioSourcePicker } from '../components/AudioSourcePicker'
+import { s, useAppTheme } from '../theme'
 import { log } from '../lib/log'
 import { ensureMicPermission } from '../lib/permissions'
 import { setSetting, useSettings } from '../lib/settings'
+import { feedProgressLabel, useTestFeed } from '../lib/testAudio'
 import { modelById, modelsOfKind, readyPath, useModelStates } from '../catalog/modelStore'
 import { Text } from 'react-native'
 
@@ -20,6 +22,7 @@ const SCOPE = 'vad'
  * window size matters: 512 samples is one decision every 32 ms, 256 is 16 ms.
  */
 export function VadScreen() {
+  const { c, type } = useAppTheme()
   const settings = useSettings()
   useModelStates()
 
@@ -33,6 +36,8 @@ export function VadScreen() {
   const [error, setError] = useState<string | undefined>()
   const [windowSize, setWindowSize] = useState(0)
   const frames = useRef(0)
+  const feed = useTestFeed(SCOPE)
+  const [testAudio, setTestAudio] = useState(false)
 
   const options = modelsOfKind('vad').map((m) => {
     const ready = !!readyPath(m.id)
@@ -49,6 +54,7 @@ export function VadScreen() {
   const modelPath = readyPath(settings.vadModelId)
 
   const stop = async () => {
+    feed.cancel()
     audio?.destroy()
     setAudio(null)
     vad?.destroy()
@@ -67,15 +73,34 @@ export function VadScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [audio, vad])
 
+  /** Mic frames and test audio take the same path: a level meter, then the VAD. */
+  const handleFrame = (v: NitroVAD, buf: ArrayBuffer) => {
+    frames.current += 1
+    // Cheap peak meter straight off the frame.
+    const f = new Float32Array(buf)
+    let peak = 0
+    for (let i = 0; i < f.length; i += 8) {
+      const x = Math.abs(f[i])
+      if (x > peak) peak = x
+    }
+    setLevel(peak)
+    v.processChunk(buf)
+  }
+
+  // The bundled clips are 16 kHz, which is what processChunk expects.
+  const playTestAudio = (v: NitroVAD) => feed.play((buf) => handleFrame(v, buf))
+
   const start = async () => {
     if (!modelPath) return
     setError(undefined)
     setStarting(true)
     setSegments([])
     frames.current = 0
+    const useTest = settings.useTestAudio
+    setTestAudio(useTest)
 
     try {
-      await ensureMicPermission()
+      if (!useTest) await ensureMicPermission()
       const v = await NitroVAD.create({
         modelPath,
         model: (model?.type as VADModel) ?? 'silero',
@@ -98,26 +123,19 @@ export function VadScreen() {
         },
       })
 
-      const a = await NitroAudio.create({ sampleRate: 16000 })
-      await a.start({
-        onFrame: (buf) => {
-          frames.current += 1
-          // Cheap peak meter straight off the frame.
-          const f = new Float32Array(buf)
-          let peak = 0
-          for (let i = 0; i < f.length; i += 8) {
-            const x = Math.abs(f[i])
-            if (x > peak) peak = x
-          }
-          setLevel(peak)
-          v.processChunk(buf)
-        },
-      })
+      if (useTest) {
+        setVad(v)
+        setRunning(true)
+        await playTestAudio(v)
+      } else {
+        const a = await NitroAudio.create({ sampleRate: 16000 })
+        await a.start({ onFrame: (buf) => handleFrame(v, buf) })
 
-      setVad(v)
-      setAudio(a)
-      setRunning(true)
-      log.event(SCOPE, 'capture started')
+        setVad(v)
+        setAudio(a)
+        setRunning(true)
+        log.event(SCOPE, 'capture started')
+      }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
       setError(msg)
@@ -129,7 +147,7 @@ export function VadScreen() {
   }
 
   return (
-    <Screen title="Voice activity" subtitle="Speech boundaries, with no recogniser attached.">
+    <Screen subtitle="Speech boundaries, with no recogniser attached.">
       <Picker
         label="VAD model"
         value={settings.vadModelId}
@@ -138,13 +156,16 @@ export function VadScreen() {
         emptyHint="No VAD model downloaded yet"
       />
 
-      <Card tone="raised">
+      <Card>
         <Label>Input</Label>
         <View style={{ marginTop: s.sm, gap: s.sm }}>
           <ProgressBar progress={level} tone={speaking ? c.speech : c.textFaint} />
           <Text style={[type.heading, { color: speaking ? c.speech : c.textFaint }]}>
             {running ? (speaking ? 'Speech' : 'Silence') : 'Idle'}
           </Text>
+          {running && testAudio ? (
+            <Faint>{feed.feeding ? feedProgressLabel(feed) : 'Test audio finished.'}</Faint>
+          ) : null}
         </View>
       </Card>
 
@@ -152,7 +173,7 @@ export function VadScreen() {
         <Label>Segments</Label>
         {segments.length === 0 ? (
           <View style={{ minHeight: 50, justifyContent: 'center' }}>
-            <Faint>{running ? 'Speak, then pause.' : 'Nothing yet.'}</Faint>
+            <Faint>{running && !testAudio ? 'Speak, then pause.' : 'Nothing yet.'}</Faint>
           </View>
         ) : (
           <View style={{ gap: 2, marginTop: s.xs }}>
@@ -165,13 +186,25 @@ export function VadScreen() {
 
       {error ? <ErrorCard title="Could not start" error={error} /> : null}
 
-      <Button
-        title={running ? 'Stop' : 'Start'}
-        variant={running ? 'danger' : 'primary'}
-        busy={starting}
-        disabled={!modelPath}
-        onPress={running ? stop : start}
-      />
+      <AudioSourcePicker locked={running || starting} />
+
+      <Row style={{ gap: s.sm }}>
+        <Button
+          title={running ? 'Stop' : 'Start'}
+          variant={running ? 'danger' : 'primary'}
+          busy={starting}
+          disabled={!modelPath}
+          onPress={running ? stop : start}
+          style={{ flex: 1 }}
+        />
+        {running && testAudio && !feed.feeding && vad ? (
+          <Button
+            title="Play again"
+            onPress={() => playTestAudio(vad).catch((e) => setError(e instanceof Error ? e.message : String(e)))}
+            style={{ flex: 1 }}
+          />
+        ) : null}
+      </Row>
 
       <Diagnostics scope={SCOPE}>
         <Slider
@@ -196,8 +229,8 @@ export function VadScreen() {
           <Stat
             label="Decision granularity"
             value={windowSize ? `${((windowSize / 16000) * 1000).toFixed(0)} ms` : '—'}
-            tone={c.accent}
           />
+          <Stat label="Input" value={(running ? testAudio : settings.useTestAudio) ? 'test audio' : 'microphone'} />
           <Stat label="Frames fed" value={String(frames.current)} />
           <Stat label="Segments" value={String(segments.length)} />
         </View>

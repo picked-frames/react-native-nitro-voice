@@ -1,7 +1,7 @@
 import React from 'react'
 import { Text } from 'react-native'
-import { c, mono } from '../theme'
-import { Card, Label } from './ui'
+import { mono, useAppTheme } from '../theme'
+import { Card } from './ui'
 
 /**
  * Init failures carry the library's directory listing — which file it looked
@@ -9,10 +9,13 @@ import { Card, Label } from './ui'
  * is how you lose the useful part.
  */
 export function ErrorCard({ title, error }: { title: string; error: string }) {
+  const { c, type } = useAppTheme()
   return (
-    <Card style={{ borderColor: c.danger }}>
-      <Label>{title}</Label>
-      <Text style={{ fontFamily: mono, fontSize: 11, color: c.danger, marginTop: 6 }}>{error}</Text>
+    <Card>
+      <Text style={[type.heading, { color: c.danger }]}>{title}</Text>
+      <Text selectable style={{ fontFamily: mono, fontSize: 12, color: c.textDim, marginTop: 6 }}>
+        {error}
+      </Text>
     </Card>
   )
 }

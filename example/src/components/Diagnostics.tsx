@@ -1,8 +1,8 @@
 import React from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { c, radius, s, type } from '../theme'
+import { makeStyles, radius, s, useAppTheme } from '../theme'
 import { setSetting, useSettings } from '../lib/settings'
-import { Divider, Label } from './ui'
+import { Divider } from './ui'
 import { LogPanel } from './LogPanel'
 
 /**
@@ -17,22 +17,25 @@ export function Diagnostics({
   children?: React.ReactNode
   scope?: string
 }) {
+  const { c, type } = useAppTheme()
+  const st = useSt()
   const { diagnosticsOpen } = useSettings()
 
   return (
     <View style={st.wrap}>
       <Pressable
         onPress={() => setSetting('diagnosticsOpen', !diagnosticsOpen)}
-        style={st.header}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: diagnosticsOpen }}
+        style={({ pressed }) => [st.header, pressed && { opacity: 0.6 }]}
       >
-        <Text style={{ color: c.textFaint, fontSize: 12 }}>{diagnosticsOpen ? '▾' : '▸'}</Text>
-        <Label>Diagnostics</Label>
-        <View style={{ flex: 1 }} />
-        {!diagnosticsOpen ? <Text style={type.faint}>tap to expand</Text> : null}
+        <Text style={[type.body, { flex: 1 }]}>Diagnostics</Text>
+        <Text style={{ fontSize: 17, color: c.accent }}>{diagnosticsOpen ? 'Hide' : 'Show'}</Text>
       </Pressable>
 
       {diagnosticsOpen ? (
         <View style={st.body}>
+          <Divider />
           {children ? (
             <>
               {children}
@@ -46,14 +49,10 @@ export function Diagnostics({
   )
 }
 
-const st = StyleSheet.create({
-  wrap: {
-    borderWidth: 1,
-    borderColor: c.border,
-    borderRadius: radius.lg,
-    backgroundColor: c.surface,
-    overflow: 'hidden',
-  },
-  header: { flexDirection: 'row', alignItems: 'center', gap: s.sm, padding: s.md },
-  body: { padding: s.md, paddingTop: 0, gap: s.md },
-})
+const useSt = makeStyles((c) =>
+  StyleSheet.create({
+    wrap: { borderRadius: radius.lg, backgroundColor: c.surface, overflow: 'hidden' },
+    header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: s.lg, minHeight: 44 },
+    body: { paddingHorizontal: s.lg, paddingBottom: s.md, gap: s.md },
+  })
+)

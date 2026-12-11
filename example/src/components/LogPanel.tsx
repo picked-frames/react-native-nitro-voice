@@ -1,15 +1,22 @@
 import React, { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { c, mono, radius, s, type } from '../theme'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { makeStyles, mono, radius, s, useAppTheme, type Colors } from '../theme'
 import { log, useLog, type LogLevel } from '../lib/log'
-import { Button, Label, Row } from './ui'
+import { Button, Chips, Label, Row } from './ui'
 
-const toneFor: Record<LogLevel, string> = {
+const toneFor = (c: Colors): Record<LogLevel, string> => ({
   info: c.textDim,
   event: c.accent,
   warn: c.warn,
   error: c.danger,
-}
+})
+
+const FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'event', label: 'Events' },
+  { id: 'warn', label: 'Warnings' },
+  { id: 'error', label: 'Errors' },
+] as const
 
 const time = (at: number) => {
   const d = new Date(at)
@@ -22,34 +29,31 @@ const time = (at: number) => {
  * The reason you don't need Xcode or logcat open while testing on a device.
  */
 export function LogPanel({ scope }: { scope?: string }) {
+  const { c } = useAppTheme()
+  const st = useSt()
+  const tones = toneFor(c)
   const [filter, setFilter] = useState<LogLevel | 'all'>('all')
   const entries = useLog(scope).filter((e) => filter === 'all' || e.level === filter)
 
   return (
-    <View>
-      <Row style={{ gap: s.xs, marginBottom: s.sm, flexWrap: 'wrap' }}>
-        <Label>Log</Label>
-        <View style={{ flex: 1 }} />
-        {(['all', 'event', 'warn', 'error'] as const).map((f) => (
-          <Pressable
-            key={f}
-            onPress={() => setFilter(f)}
-            style={[st.chip, filter === f && { borderColor: c.accent, backgroundColor: c.surfaceAlt }]}
-          >
-            <Text style={{ fontSize: 11, color: filter === f ? c.accent : c.textFaint }}>{f}</Text>
-          </Pressable>
-        ))}
+    <View style={{ gap: s.sm }}>
+      <Row>
+        <View style={{ flex: 1 }}>
+          <Label>Log</Label>
+        </View>
+        <Button title="Clear" variant="ghost" onPress={() => log.clear()} />
       </Row>
+      <Chips options={FILTERS} value={filter} onChange={setFilter} />
 
       <View style={st.console}>
         {entries.length === 0 ? (
-          <Text style={[type.faint, { fontFamily: mono }]}>nothing logged yet</Text>
+          <Text style={[st.lineText, { color: c.textFaint }]}>Nothing logged yet.</Text>
         ) : (
           <ScrollView style={{ maxHeight: 220 }} nestedScrollEnabled>
             {entries.map((e) => (
               <View key={e.id} style={st.line}>
                 <Text style={[st.lineText, { color: c.textFaint }]}>{time(e.at)}</Text>
-                <Text style={[st.lineText, { color: toneFor[e.level], flex: 1 }]}>
+                <Text selectable style={[st.lineText, { color: tones[e.level], flex: 1 }]}>
                   {scope ? '' : `${e.scope} `}
                   {e.message}
                 </Text>
@@ -58,30 +62,19 @@ export function LogPanel({ scope }: { scope?: string }) {
           </ScrollView>
         )}
       </View>
-
-      <Row style={{ gap: s.sm, marginTop: s.sm }}>
-        <Button title="Clear" variant="ghost" onPress={() => log.clear()} />
-      </Row>
     </View>
   )
 }
 
-const st = StyleSheet.create({
-  chip: {
-    borderWidth: 1,
-    borderColor: c.border,
-    borderRadius: radius.sm,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  console: {
-    backgroundColor: '#070A0F',
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: c.border,
-    padding: s.sm,
-    minHeight: 60,
-  },
-  line: { flexDirection: 'row', gap: s.sm, paddingVertical: 1 },
-  lineText: { fontFamily: mono, fontSize: 11 },
-})
+const useSt = makeStyles((c) =>
+  StyleSheet.create({
+    console: {
+      backgroundColor: c.fill,
+      borderRadius: radius.md,
+      padding: s.sm,
+      minHeight: 60,
+    },
+    line: { flexDirection: 'row', gap: s.sm, paddingVertical: 1 },
+    lineText: { fontFamily: mono, fontSize: 11 },
+  })
+)

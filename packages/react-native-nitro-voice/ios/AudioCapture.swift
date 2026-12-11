@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import NitroModules
 
 class AudioCapture {
 
@@ -28,12 +29,12 @@ class AudioCapture {
       channels: 1,
       interleaved: false
     ) else {
-      throw NSError(domain: "AudioCapture", code: 1, userInfo: [NSLocalizedDescriptionKey: "Failed to create target audio format"])
+      throw RuntimeError.error(withMessage: "Failed to create target audio format")
     }
 
     // Install a converter if sample rates differ
     guard let converter = AVAudioConverter(from: inputFormat, to: targetFormat) else {
-      throw NSError(domain: "AudioCapture", code: 2, userInfo: [NSLocalizedDescriptionKey: "Failed to create audio converter from \(inputFormat.sampleRate)Hz to \(targetSampleRate)Hz"])
+      throw RuntimeError.error(withMessage: "Failed to create audio converter from \(inputFormat.sampleRate)Hz to \(targetSampleRate)Hz")
     }
 
     let bufferSize: AVAudioFrameCount = 1024

@@ -5,13 +5,15 @@ import type { STTModelType, VADModel } from 'react-native-nitro-voice'
 import { Screen } from '../components/Screen'
 import { Diagnostics } from '../components/Diagnostics'
 import { ErrorCard } from '../components/ErrorCard'
-import { Button, Card, Faint, Label, Picker, Slider, Stat } from '../components/ui'
+import { Button, Card, Faint, Label, Picker, Row, Slider, Stat } from '../components/ui'
 import { ProviderPicker } from '../components/ProviderPicker'
-import { c, s, type } from '../theme'
+import { AudioSourcePicker } from '../components/AudioSourcePicker'
+import { s, useAppTheme } from '../theme'
 import { ms } from '../lib/format'
 import { log } from '../lib/log'
 import { ensureMicPermission } from '../lib/permissions'
 import { setSetting, useSettings } from '../lib/settings'
+import { feedProgressLabel, useTestFeed } from '../lib/testAudio'
 import { modelById, modelsOfKind, readyPath, useModelStates } from '../catalog/modelStore'
 
 const SCOPE = 'stt-vad'
@@ -21,6 +23,7 @@ const SCOPE = 'stt-vad'
  * This is the mode a voice assistant actually wants.
  */
 export function SttVadScreen() {
+  const { c, type } = useAppTheme()
   const settings = useSettings()
   useModelStates()
 
@@ -30,6 +33,9 @@ export function SttVadScreen() {
   const [transcripts, setTranscripts] = useState<{ text: string; at: number }[]>([])
   const [error, setError] = useState<string | undefined>()
   const [loadMs, setLoadMs] = useState<number | undefined>()
+  const feed = useTestFeed(SCOPE)
+  const cancelFeed = feed.cancel // stable; `feed` itself changes every render
+  const [testAudio, setTestAudio] = useState(false)
 
   const offlineModels = modelsOfKind('stt').filter((m) => !m.streaming)
   const sttOptions = offlineModels.map((m) => {
@@ -66,20 +72,25 @@ export function SttVadScreen() {
 
   const stop = useCallback(async () => {
     if (!stt) return
+    cancelFeed()
     await stt.destroy().catch(() => {})
     setStt(null)
     setRunning(false)
     log.event(SCOPE, 'stopped')
-  }, [stt])
+  }, [stt, cancelFeed])
+
+  const playTestAudio = (engine: NitroSTT) => feed.play((buf, rate) => engine.feedAudio(buf, rate))
 
   const start = async () => {
     if (!sttPath || !sttModel?.type || !vadPath) return
     setError(undefined)
     setStarting(true)
     setTranscripts([])
+    const useTest = settings.useTestAudio
+    setTestAudio(useTest)
 
     try {
-      await ensureMicPermission()
+      if (!useTest) await ensureMicPermission()
       const t0 = Date.now()
       const engine = await NitroSTT.create({
         modelDir: sttPath,
@@ -104,12 +115,14 @@ export function SttVadScreen() {
             log.event(SCOPE, `transcript: "${text}"`)
             setTranscripts((t) => [{ text, at: Date.now() }, ...t])
           },
-        }
+        },
+        { mic: !useTest }
       )
 
       setStt(engine)
       setRunning(true)
-      log.event(SCOPE, 'listening (VAD-gated)')
+      if (useTest) await playTestAudio(engine)
+      else log.event(SCOPE, 'listening (VAD-gated)')
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
       setError(msg)
@@ -122,7 +135,7 @@ export function SttVadScreen() {
   const ready = !!sttPath && !!vadPath
 
   return (
-    <Screen title="VAD-gated STT" subtitle="Speak, pause, and the utterance is transcribed.">
+    <Screen subtitle="Speak, pause, and the utterance is transcribed.">
       <Picker
         label="Recogniser"
         value={settings.sttOfflineModelId}
@@ -142,7 +155,15 @@ export function SttVadScreen() {
         <Label>Utterances</Label>
         {transcripts.length === 0 ? (
           <View style={{ minHeight: 70, justifyContent: 'center' }}>
-            <Faint>{running ? 'Listening — speak, then pause.' : 'Nothing yet.'}</Faint>
+            <Faint>
+              {!running
+                ? 'Nothing yet.'
+                : !testAudio
+                  ? 'Listening — speak, then pause.'
+                  : feed.feeding
+                    ? feedProgressLabel(feed)
+                    : 'Test audio finished.'}
+            </Faint>
           </View>
         ) : (
           <View style={{ gap: s.sm, marginTop: s.sm }}>
@@ -157,13 +178,25 @@ export function SttVadScreen() {
 
       {error ? <ErrorCard title="Could not start" error={error} /> : null}
 
-      <Button
-        title={running ? 'Stop' : 'Start listening'}
-        variant={running ? 'danger' : 'primary'}
-        busy={starting}
-        disabled={!ready}
-        onPress={running ? stop : start}
-      />
+      <AudioSourcePicker locked={running || starting} />
+
+      <Row style={{ gap: s.sm }}>
+        <Button
+          title={running ? 'Stop' : 'Start listening'}
+          variant={running ? 'danger' : 'primary'}
+          busy={starting}
+          disabled={!ready}
+          onPress={running ? stop : start}
+          style={{ flex: 1 }}
+        />
+        {running && testAudio && !feed.feeding && stt ? (
+          <Button
+            title="Play again"
+            onPress={() => playTestAudio(stt).catch((e) => setError(e instanceof Error ? e.message : String(e)))}
+            style={{ flex: 1 }}
+          />
+        ) : null}
+      </Row>
 
       <Diagnostics scope={SCOPE}>
         <Slider
@@ -186,6 +219,7 @@ export function SttVadScreen() {
         <View style={{ gap: 2 }}>
           <Stat label="Model load" value={ms(loadMs)} />
           <Stat label="Utterances" value={String(transcripts.length)} />
+          <Stat label="Input" value={(running ? testAudio : settings.useTestAudio) ? 'test audio' : 'microphone'} />
           <Stat label="VAD family" value={String(vadModel?.type ?? '—')} />
         </View>
       </Diagnostics>

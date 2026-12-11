@@ -134,6 +134,15 @@ export async function downloadModel(m: CatalogModel): Promise<void> {
       if (m.download.stripRoot) await unwrapSingleDirectory(dir)
     }
 
+    // The main download is everything but the extras, so progress continues
+    // from there rather than restarting at 0 for each one.
+    let offset = m.sizeBytes - (m.extras ?? []).reduce((n, x) => n + x.sizeBytes, 0)
+    for (const extra of m.extras ?? []) {
+      log.info('models', `downloading ${m.id} extra ${extra.as}`)
+      await downloadTo(m, extra.url, `${dir}/${extra.as}`, offset)
+      offset += extra.sizeBytes
+    }
+
     const sizeBytes = await dirSize(dir)
     setState(m.id, { status: 'ready', path: resolvedPath(m, dir), sizeBytes })
     log.info('models', `${m.id} ready (${sizeBytes} bytes)`)
@@ -146,7 +155,8 @@ export async function downloadModel(m: CatalogModel): Promise<void> {
   }
 }
 
-function downloadTo(m: CatalogModel, url: string, dest: string): Promise<void> {
+/** `offset` is the bytes already fetched for this model by earlier files. */
+function downloadTo(m: CatalogModel, url: string, dest: string, offset = 0): Promise<void> {
   return new Promise((resolve, reject) => {
     const { jobId, promise } = RNFS.downloadFile({
       fromUrl: url,
@@ -157,11 +167,12 @@ function downloadTo(m: CatalogModel, url: string, dest: string): Promise<void> {
       progressInterval: 250,
       begin: () => {},
       progress: (p) => {
-        const total = p.contentLength || m.sizeBytes || 1
+        const received = offset + p.bytesWritten
+        const total = (m.extras?.length ? m.sizeBytes : p.contentLength || m.sizeBytes) || 1
         setState(m.id, {
           status: 'downloading',
-          progress: Math.min(1, p.bytesWritten / total),
-          receivedBytes: p.bytesWritten,
+          progress: Math.min(1, received / total),
+          receivedBytes: received,
         })
       },
     })

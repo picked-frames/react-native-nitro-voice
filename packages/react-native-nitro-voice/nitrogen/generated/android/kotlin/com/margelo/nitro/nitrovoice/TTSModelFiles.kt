@@ -35,10 +35,7 @@ data class TTSModelFiles(
   val vocoder: String?,
   @DoNotStrip
   @Keep
-  val lexicon: String?,
-  @DoNotStrip
-  @Keep
-  val dataDir: String?
+  val lexicon: String?
 ) {
   /* primary constructor */
 
@@ -51,7 +48,6 @@ data class TTSModelFiles(
       && Objects.deepEquals(this.acousticModel, other.acousticModel)
       && Objects.deepEquals(this.vocoder, other.vocoder)
       && Objects.deepEquals(this.lexicon, other.lexicon)
-      && Objects.deepEquals(this.dataDir, other.dataDir)
   }
 
   override fun hashCode(): Int {
@@ -61,8 +57,7 @@ data class TTSModelFiles(
       voices,
       acousticModel,
       vocoder,
-      lexicon,
-      dataDir
+      lexicon
     ).contentDeepHashCode()
   }
 
@@ -74,8 +69,8 @@ data class TTSModelFiles(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(model: String?, tokens: String?, voices: String?, acousticModel: String?, vocoder: String?, lexicon: String?, dataDir: String?): TTSModelFiles {
-      return TTSModelFiles(model, tokens, voices, acousticModel, vocoder, lexicon, dataDir)
+    private fun fromCpp(model: String?, tokens: String?, voices: String?, acousticModel: String?, vocoder: String?, lexicon: String?): TTSModelFiles {
+      return TTSModelFiles(model, tokens, voices, acousticModel, vocoder, lexicon)
     }
   }
 }

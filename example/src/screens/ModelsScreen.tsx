@@ -5,7 +5,7 @@ import type { STTModelType, TTSModelType } from 'react-native-nitro-voice'
 import { Screen } from '../components/Screen'
 import { Diagnostics } from '../components/Diagnostics'
 import { Badge, Button, Card, Dim, Divider, Faint, Heading, Label, ProgressBar, Row, Stat } from '../components/ui'
-import { c, s } from '../theme'
+import { s, useAppTheme } from '../theme'
 import { bytes } from '../lib/format'
 import { log } from '../lib/log'
 import {
@@ -49,8 +49,8 @@ export function ModelsScreen() {
   }
 
   return (
-    <Screen title="Models" subtitle="Downloaded to app storage. Nothing is bundled.">
-      <Card tone="raised">
+    <Screen subtitle="Downloaded to app storage. Nothing is bundled.">
+      <Card>
         <Row>
           <View style={{ flex: 1 }}>
             <Label>On disk</Label>
@@ -68,7 +68,7 @@ export function ModelsScreen() {
         if (models.length === 0) return null
         return (
           <View key={kind} style={{ gap: s.sm }}>
-            <View style={{ paddingTop: s.sm }}>
+            <View style={{ paddingTop: s.sm, paddingHorizontal: s.lg }}>
               <Label>{title}</Label>
               <Faint>{blurb}</Faint>
             </View>
@@ -85,6 +85,7 @@ export function ModelsScreen() {
 }
 
 function ModelRow({ model, onChanged }: { model: CatalogModel; onChanged: () => void }) {
+  const { c } = useAppTheme()
   const states = useModelStates()
   const st = states[model.id] ?? { status: 'absent' as const }
   const [resolved, setResolved] = useState<Record<string, string | undefined> | undefined>()
@@ -112,7 +113,7 @@ function ModelRow({ model, onChanged }: { model: CatalogModel; onChanged: () => 
           <Heading>{model.label}</Heading>
           <Row style={{ gap: s.xs, flexWrap: 'wrap' }}>
             {model.type ? <Badge text={String(model.type)} /> : null}
-            {model.streaming ? <Badge text="streaming" tone={c.accent} /> : null}
+            {model.streaming ? <Badge text="streaming" /> : null}
             {model.languages?.length ? <Badge text={model.languages.join(' ')} /> : null}
           </Row>
           <Faint>
