@@ -14,8 +14,7 @@ import { setSetting, useSettings } from '../lib/settings'
 import { modelsOfKind, readyPath, useModelStates } from '../catalog/modelStore'
 
 const SCOPE = 'tts'
-const DEFAULT_TEXT =
-  'Everything you are hearing was generated on this device. No audio left the phone.'
+const DEFAULT_TEXT = 'Everything you are hearing was generated on this device. No audio left the phone.'
 
 /**
  * The screen that makes the onGenerated / onDone split visible — the whole
@@ -192,8 +191,8 @@ export function TtsScreen() {
           </View>
           {doneMs !== undefined && generatedMs > 0 ? (
             <Faint>
-              Playback finished {(doneMs / generatedMs).toFixed(1)}× later than generation. Reopening the
-              microphone on onGenerated would have talked over {ms(doneMs - generatedMs)} of audio.
+              Playback finished {(doneMs / generatedMs).toFixed(1)}× later than generation. Reopening the microphone on
+              onGenerated would have talked over {ms(doneMs - generatedMs)} of audio.
             </Faint>
           ) : null}
         </Card>

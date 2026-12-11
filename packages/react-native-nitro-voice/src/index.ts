@@ -1,10 +1,24 @@
 import { NitroModules } from 'react-native-nitro-modules'
 import type { ExecutionProvider } from './specs/Common.nitro'
-import type { STT, STTConfig, STTModelFiles, STTModelType } from './specs/STT.nitro'
-import type { TTS, TTSConfig, TTSModelFiles, TTSModelType } from './specs/TTS.nitro'
+import type {
+  STT,
+  STTConfig,
+  STTModelFiles,
+  STTModelType,
+} from './specs/STT.nitro'
+import type {
+  TTS,
+  TTSConfig,
+  TTSModelFiles,
+  TTSModelType,
+} from './specs/TTS.nitro'
 import type { VAD, VADConfig, VADModel } from './specs/VAD.nitro'
 import type { Audio, AudioConfig } from './specs/Audio.nitro'
-import { describeModelDir, resolveSTTFiles, resolveTTSFiles } from './modelFiles'
+import {
+  describeModelDir,
+  resolveSTTFiles,
+  resolveTTSFiles,
+} from './modelFiles'
 
 /**
  * Exposed for debugging: given a model directory, report which file was matched

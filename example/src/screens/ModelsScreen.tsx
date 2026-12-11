@@ -33,7 +33,9 @@ export function ModelsScreen() {
   const [busy, setBusy] = useState(false)
 
   const refreshDisk = () => {
-    totalDiskUsage().then(setDisk).catch(() => {})
+    totalDiskUsage()
+      .then(setDisk)
+      .catch(() => {})
   }
 
   useEffect(() => {

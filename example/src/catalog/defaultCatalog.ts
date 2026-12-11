@@ -18,7 +18,6 @@ const LEXICON_EN_US = {
   upstream: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt',
 }
 
-
 /**
  * Shipped fallback so the app is usable with no network and no manifest.
  * The remote `catalog.json` overrides this when reachable, which means new
@@ -38,7 +37,11 @@ export const defaultCatalog: Catalog = {
       streaming: true,
       sizeBytes: 301_198_156,
       license: 'Apache-2.0',
-      download: { form: 'archive', url: `${R2}/models/sherpa-onnx-streaming-zipformer-en-2023-06-26.zip`, stripRoot: true },
+      download: {
+        form: 'archive',
+        url: `${R2}/models/sherpa-onnx-streaming-zipformer-en-2023-06-26.zip`,
+        stripRoot: true,
+      },
       upstream:
         'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-2023-06-26.tar.bz2',
       notes: 'Filenames include epoch/avg suffixes — a good test of file resolution.',
@@ -52,7 +55,11 @@ export const defaultCatalog: Catalog = {
       streaming: false,
       sizeBytes: 472_833_960,
       license: 'CC-BY-4.0',
-      download: { form: 'archive', url: `${R2}/models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.zip`, stripRoot: true },
+      download: {
+        form: 'archive',
+        url: `${R2}/models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.zip`,
+        stripRoot: true,
+      },
       upstream:
         'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2',
       notes: 'Only reachable because we now set modelType=nemo_transducer. Large — flagship devices only.',
@@ -83,7 +90,11 @@ export const defaultCatalog: Catalog = {
       // A fine-tune of SenseVoiceSmall (FunASR model licence, which covers
       // fine-tunes) on WenetSpeech-Yue, which is CC BY-NC 4.0.
       license: 'FunASR Model License; trained on CC BY-NC data',
-      download: { form: 'archive', url: `${R2}/models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.zip`, stripRoot: true },
+      download: {
+        form: 'archive',
+        url: `${R2}/models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.zip`,
+        stripRoot: true,
+      },
       upstream:
         'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2',
     },
@@ -141,7 +152,8 @@ export const defaultCatalog: Catalog = {
       download: { form: 'file', url: `${R2}/models/Qwen3-0.6B-Q4_K_M.gguf`, as: 'Qwen3-0.6B-Q4_K_M.gguf' },
       upstream:
         'https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf',
-      notes: 'For the Assistant, via llama.rn. A thinking model: turn thinking off (enable_thinking: false) or each reply starts with a long <think> block.',
+      notes:
+        'For the Assistant, via llama.rn. A thinking model: turn thinking off (enable_thinking: false) or each reply starts with a long <think> block.',
     },
   ],
 }

@@ -7,7 +7,10 @@
     "start": "expo start --dev-client",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "prebuild": "expo prebuild --clean"
+    "prebuild": "expo prebuild --clean",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write \"**/*.{js,ts,tsx}\"",
+    "format:check": "prettier --check \"**/*.{js,ts,tsx}\""
   },
   "dependencies": {
     "@react-native-community/slider": "5.2.0",
@@ -31,6 +34,14 @@
     "@babel/core": "^7.25.2",
     "@types/react": "~19.2.2",
     "babel-preset-expo": "~57.0.4",
+    "prettier": "^3.10.2",
     "typescript": "~6.0.3"
+  },
+  "prettier": {
+    "printWidth": 120,
+    "quoteProps": "consistent",
+    "singleQuote": true,
+    "trailingComma": "es5",
+    "semi": false
   }
 }

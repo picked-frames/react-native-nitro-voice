@@ -301,13 +301,16 @@ export function AssistantScreen() {
           <Stat label="Think (stub)" value={ms(timings.think)} />
           <Stat label="Time to first audio" value={ms(timings.ttfa)} />
           <Stat label="Turn total" value={ms(timings.total)} />
-          <Stat label="Input" value={(phase !== 'idle' ? testAudio : settings.useTestAudio) ? 'test audio' : 'microphone'} />
+          <Stat
+            label="Input"
+            value={(phase !== 'idle' ? testAudio : settings.useTestAudio) ? 'test audio' : 'microphone'}
+          />
           <Stat label="Provider" value={settings.provider} />
         </View>
         <Faint>
-          The microphone is closed while the assistant thinks and speaks, and reopens on onDone. Nothing cancels
-          echo, so an open mic would hear the reply and the assistant would answer itself. With test audio the
-          next clip plays on onDone instead.
+          The microphone is closed while the assistant thinks and speaks, and reopens on onDone. Nothing cancels echo,
+          so an open mic would hear the reply and the assistant would answer itself. With test audio the next clip plays
+          on onDone instead.
         </Faint>
       </Diagnostics>
     </Screen>

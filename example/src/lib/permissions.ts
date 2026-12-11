@@ -6,9 +6,7 @@ import { PermissionsAndroid, Platform } from 'react-native'
  */
 export async function ensureMicPermission(): Promise<void> {
   if (Platform.OS !== 'android') return
-  const result = await PermissionsAndroid.request(
-    PermissionsAndroid.PERMISSIONS.RECORD_AUDIO
-  )
+  const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO)
   if (result !== PermissionsAndroid.RESULTS.GRANTED) {
     throw new Error('Microphone permission was not granted.')
   }

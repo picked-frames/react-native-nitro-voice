@@ -82,8 +82,7 @@ export interface STTConfig {
   numThreads?: number
 }
 
-export interface STT
-  extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> {
+export interface STT extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> {
   /**
    * Initialize the STT engine with a model config.
    * Must be called before start/feedAudio.

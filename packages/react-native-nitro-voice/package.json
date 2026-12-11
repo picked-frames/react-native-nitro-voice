@@ -32,7 +32,7 @@
     "typecheck": "tsc --noEmit",
     "clean": "rm -rf android/build node_modules/**/android/build lib",
     "lint": "eslint \"**/*.{js,ts,tsx}\" --fix",
-    "lint-ci": "eslint \"**/*.{js,ts,tsx}\" -f @jamesacarr/github-actions",
+    "lint-ci": "eslint \"**/*.{js,ts,tsx}\" --max-warnings 0",
     "typescript": "tsc",
     "specs": "tsc --noEmit false && nitrogen --logLevel=\"debug\""
   },
@@ -65,6 +65,7 @@
   },
   "devDependencies": {
     "@expo/config-plugins": "~57.0.5",
+    "@react-native/babel-preset": "0.86.0",
     "@react-native/eslint-config": "0.83.0",
     "@types/react": "^19.2.0",
     "eslint": "^8.57.0",

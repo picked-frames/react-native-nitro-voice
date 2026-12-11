@@ -5,7 +5,8 @@ import type { TTSModelFiles, TTSModelType } from './specs/TTS.nitro'
 
 let filesHybrid: Files | undefined
 function fs(): Files {
-  if (!filesHybrid) filesHybrid = NitroModules.createHybridObject<Files>('Files')
+  if (!filesHybrid)
+    filesHybrid = NitroModules.createHybridObject<Files>('Files')
   return filesHybrid
 }
 
@@ -48,9 +49,7 @@ function pick(
   // Shortest name wins within a tier: `encoder.onnx` beats
   // `encoder-epoch-30-avg-4.onnx` when a bundle somehow ships both.
   const byLength = (a: string, b: string) => a.length - b.length
-  return (
-    [...preferred].sort(byLength)[0] ?? [...fallback].sort(byLength)[0]
-  )
+  return [...preferred].sort(byLength)[0] ?? [...fallback].sort(byLength)[0]
 }
 
 const has = (needle: string) => (n: string) => n.toLowerCase().includes(needle)
@@ -73,7 +72,9 @@ function pickTokens(names: string[]): string | undefined {
   const txt = names.filter((n) => /\.txt$/i.test(n))
   return (
     txt.find((n) => n.toLowerCase() === 'tokens.txt') ??
-    txt.filter((n) => n.toLowerCase().includes('tokens')).sort((a, b) => a.length - b.length)[0]
+    txt
+      .filter((n) => n.toLowerCase().includes('tokens'))
+      .sort((a, b) => a.length - b.length)[0]
   )
 }
 
@@ -203,12 +204,8 @@ export function describeModelDir(
   }
   const used = Object.entries(resolved).filter(([, v]) => v)
   if (used.length > 0) {
-    lines.push(
-      `Resolved: ${used.map(([k, v]) => `${k}=${v}`).join(', ')}`
-    )
+    lines.push(`Resolved: ${used.map(([k, v]) => `${k}=${v}`).join(', ')}`)
   }
-  lines.push(
-    'Pass `files` in the config to point at specific filenames.'
-  )
+  lines.push('Pass `files` in the config to point at specific filenames.')
   return lines.join('\n')
 }

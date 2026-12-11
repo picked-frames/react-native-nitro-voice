@@ -47,8 +47,7 @@ export const TEST_AUDIO: TestAudio[] = [
   },
 ]
 
-export const testAudioById = (id: string | undefined): TestAudio =>
-  TEST_AUDIO.find((t) => t.id === id) ?? TEST_AUDIO[0]
+export const testAudioById = (id: string | undefined): TestAudio => TEST_AUDIO.find((t) => t.id === id) ?? TEST_AUDIO[0]
 
 export const clipTranscript = (id: ClipId) => CLIPS[id].transcript
 
@@ -96,7 +95,7 @@ function decodeWav(base64: string): Float32Array {
   let channels = 1
   let rate = 0
   let bits = 0
-  for (let off = 12; off + 8 <= bytes.length; ) {
+  for (let off = 12; off + 8 <= bytes.length;) {
     const id = tag(off)
     const size = view.getUint32(off + 4, true)
     const body = off + 8
@@ -106,7 +105,8 @@ function decodeWav(base64: string): Float32Array {
       rate = view.getUint32(body + 4, true)
       bits = view.getUint16(body + 14, true)
     } else if (id === 'data') {
-      if (format !== 1 || bits !== 16) throw new Error(`Test audio must be 16-bit PCM (got format ${format}, ${bits}-bit).`)
+      if (format !== 1 || bits !== 16)
+        throw new Error(`Test audio must be 16-bit PCM (got format ${format}, ${bits}-bit).`)
       if (rate !== RATE) throw new Error(`Test audio must be ${RATE} Hz (got ${rate} Hz).`)
       const frames = Math.floor(Math.min(size, bytes.length - body) / 2 / channels)
       const out = new Float32Array(frames)

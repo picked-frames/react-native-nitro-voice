@@ -37,8 +37,7 @@ export interface VADConfig {
   numThreads?: number
 }
 
-export interface VAD
-  extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> {
+export interface VAD extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> {
   /**
    * Initialize the VAD engine with config.
    * Must be called before start/processChunk.

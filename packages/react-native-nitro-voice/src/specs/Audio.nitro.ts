@@ -18,8 +18,10 @@ export interface AudioConfig {
  * native endpointing. Audio frames are delivered as zero-copy ArrayBuffers
  * of 32-bit float PCM, mono.
  */
-export interface Audio
-  extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> {
+export interface Audio extends HybridObject<{
+  ios: 'swift'
+  android: 'kotlin'
+}> {
   initialize(config: AudioConfig): Promise<void>
 
   /**

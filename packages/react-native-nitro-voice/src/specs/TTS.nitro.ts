@@ -56,8 +56,7 @@ export interface TTSConfig {
   numThreads?: number
 }
 
-export interface TTS
-  extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> {
+export interface TTS extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> {
   /**
    * Initialize the TTS engine with a model config.
    * Must be called before speak().

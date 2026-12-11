@@ -108,22 +108,25 @@ export function SttStreamingScreen() {
       log.event(SCOPE, `model loaded in ${loaded} ms`)
 
       startedAt.current = Date.now()
-      await engine.startStreaming({
-        onPartial: (text) => {
-          partialCount.current += 1
-          if (firstPartial.current === undefined && text.length > 0) {
-            firstPartial.current = Date.now() - startedAt.current
-            setTtfp(firstPartial.current)
-            log.event(SCOPE, `first partial after ${firstPartial.current} ms`)
-          }
-          setPartial(text)
+      await engine.startStreaming(
+        {
+          onPartial: (text) => {
+            partialCount.current += 1
+            if (firstPartial.current === undefined && text.length > 0) {
+              firstPartial.current = Date.now() - startedAt.current
+              setTtfp(firstPartial.current)
+              log.event(SCOPE, `first partial after ${firstPartial.current} ms`)
+            }
+            setPartial(text)
+          },
+          onFinal: (text) => {
+            log.event(SCOPE, `final: "${text}"`)
+            setFinals((f) => [text, ...f])
+            setPartial('')
+          },
         },
-        onFinal: (text) => {
-          log.event(SCOPE, `final: "${text}"`)
-          setFinals((f) => [text, ...f])
-          setPartial('')
-        },
-      }, { mic: !useTest })
+        { mic: !useTest }
+      )
 
       setStt(engine)
       setRunning(true)

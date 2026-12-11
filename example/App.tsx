@@ -1,10 +1,7 @@
 import React, { useEffect, useMemo } from 'react'
 import { Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native'
 import { DarkTheme, DefaultTheme, NavigationContainer, type Theme } from '@react-navigation/native'
-import {
-  createNativeStackNavigator,
-  type NativeStackScreenProps,
-} from '@react-navigation/native-stack'
+import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack'
 import { makeStyles, margin, radius, s, useAppTheme } from './src/theme'
 import { loadSettings } from './src/lib/settings'
 import { log } from './src/lib/log'
@@ -152,9 +149,7 @@ function Home({ navigation }: NativeStackScreenProps<RootStack, 'Home'>) {
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ paddingHorizontal: margin, paddingTop: s.sm, paddingBottom: s.xxl }}
     >
-      <Text style={[type.faint, st.intro]}>
-        Offline speech for React Native. Everything here runs on this device.
-      </Text>
+      <Text style={[type.faint, st.intro]}>Offline speech for React Native. Everything here runs on this device.</Text>
 
       {GROUPS.map((group) => (
         <View key={group.header} style={{ marginBottom: s.xl }}>

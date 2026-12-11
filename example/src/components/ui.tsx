@@ -308,17 +308,12 @@ export function Picker({
       >
         <Text style={type.body}>{label}</Text>
         <Text style={[type.metric, { flex: 1, textAlign: 'right' }]} numberOfLines={1}>
-          {selected?.label ?? (anyAvailable ? 'Choose' : emptyHint ?? 'Choose')}
+          {selected?.label ?? (anyAvailable ? 'Choose' : (emptyHint ?? 'Choose'))}
         </Text>
         <Text style={[st.chevron, { color: c.textFaint }]}>›</Text>
       </Pressable>
 
-      <Modal
-        visible={open}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setOpen(false)}
-      >
+      <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
         <View style={{ flex: 1, backgroundColor: c.bg }}>
           <Row style={st.sheetHeader}>
             <Text style={[type.heading, { flex: 1 }]}>{label}</Text>
@@ -349,9 +344,7 @@ export function Picker({
                     <View style={{ flex: 1 }}>
                       <Text style={type.body}>{o.label}</Text>
                       {o.sublabel ? <Text style={type.faint}>{o.sublabel}</Text> : null}
-                      {o.disabled && o.disabledReason ? (
-                        <Text style={type.faint}>{o.disabledReason}</Text>
-                      ) : null}
+                      {o.disabled && o.disabledReason ? <Text style={type.faint}>{o.disabledReason}</Text> : null}
                     </View>
                     {o.id === value ? <Text style={{ color: c.accent, fontSize: 17 }}>✓</Text> : null}
                   </Pressable>

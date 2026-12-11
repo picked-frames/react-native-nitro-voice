@@ -57,8 +57,7 @@ export async function refreshCatalog(baseUrl: string | undefined): Promise<void>
 
 export const getCatalog = () => catalog
 export const modelsOfKind = (kind: CatalogModel['kind']) => catalog.models.filter((m) => m.kind === kind)
-export const modelById = (id: string | undefined) =>
-  id ? catalog.models.find((m) => m.id === id) : undefined
+export const modelById = (id: string | undefined) => (id ? catalog.models.find((m) => m.id === id) : undefined)
 
 // ─── Disk scan ──────────────────────────────────────────────────────────────
 

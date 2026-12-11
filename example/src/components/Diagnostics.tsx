@@ -10,13 +10,7 @@ import { LogPanel } from './LogPanel'
  * expanded, it's a test rig. That's the compromise that lets one app be both
  * without turning into a wall of debug controls.
  */
-export function Diagnostics({
-  children,
-  scope,
-}: {
-  children?: React.ReactNode
-  scope?: string
-}) {
+export function Diagnostics({ children, scope }: { children?: React.ReactNode; scope?: string }) {
   const { c, type } = useAppTheme()
   const st = useSt()
   const { diagnosticsOpen } = useSettings()
