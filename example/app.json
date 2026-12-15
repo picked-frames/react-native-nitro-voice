@@ -23,7 +23,8 @@
       [
         "expo-build-properties",
         {
-          "android": { "minSdkVersion": 29 }
+          "android": { "minSdkVersion": 29 },
+          "ios": { "enableSceneSupport": true }
         }
       ],
       "llama.rn"
