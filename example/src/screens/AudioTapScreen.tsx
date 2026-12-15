@@ -5,6 +5,7 @@ import { Screen } from '../components/Screen'
 import { Diagnostics } from '../components/Diagnostics'
 import { ErrorCard } from '../components/ErrorCard'
 import { Button, Card, Faint, Label, ProgressBar, Stat } from '../components/ui'
+import { useUnmounted } from '../lib/useUnmounted'
 import { s, useAppTheme } from '../theme'
 import { log } from '../lib/log'
 import { ensureMicPermission } from '../lib/permissions'
@@ -27,6 +28,8 @@ export function AudioTapScreen() {
   const samples = useRef(0)
   const [frameSize, setFrameSize] = useState(0)
   const [rate, setRate] = useState(0)
+
+  const unmounted = useUnmounted()
 
   useEffect(() => {
     return () => {
@@ -65,6 +68,10 @@ export function AudioTapScreen() {
           setPeak((prev) => (p > prev ? p : prev))
         },
       })
+      if (unmounted.current) {
+        a.destroy()
+        return
+      }
       setAudio(a)
       setRunning(true)
       log.event(SCOPE, `capture started at ${a.sampleRate} Hz`)

@@ -8,6 +8,7 @@ import { ErrorCard } from '../components/ErrorCard'
 import { Button, Card, Faint, Label, Picker, Row, Slider, Stat } from '../components/ui'
 import { ProviderPicker } from '../components/ProviderPicker'
 import { AudioSourcePicker } from '../components/AudioSourcePicker'
+import { useUnmounted } from '../lib/useUnmounted'
 import { s, useAppTheme } from '../theme'
 import { ms } from '../lib/format'
 import { log } from '../lib/log'
@@ -64,6 +65,8 @@ export function SttVadScreen() {
   const vadModel = modelById(settings.vadModelId)
   const vadPath = readyPath(settings.vadModelId)
 
+  const unmounted = useUnmounted()
+
   useEffect(() => {
     return () => {
       stt?.destroy().catch(() => {})
@@ -99,9 +102,6 @@ export function SttVadScreen() {
         provider: settings.provider,
         numThreads: settings.numThreads,
       })
-      const loaded = Date.now() - t0
-      setLoadMs(loaded)
-      log.event(SCOPE, `model loaded in ${loaded} ms`)
 
       await engine.startVADGated(
         {
@@ -118,6 +118,15 @@ export function SttVadScreen() {
         },
         { mic: !useTest }
       )
+      if (unmounted.current) {
+        await engine.destroy()
+        return
+      }
+
+      // create() only checks the files; the model itself loads when recognition starts.
+      const loaded = Date.now() - t0
+      setLoadMs(loaded)
+      log.event(SCOPE, `model loaded in ${loaded} ms`)
 
       setStt(engine)
       setRunning(true)

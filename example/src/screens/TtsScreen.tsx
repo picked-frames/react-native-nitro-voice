@@ -58,9 +58,8 @@ export function TtsScreen() {
   // Re-create when the model or any init-time option changes.
   useEffect(() => {
     let cancelled = false
-    const current = tts
+    let current: NitroTTS | undefined
     setTts(null)
-    current?.destroy().catch(() => {})
 
     if (!modelPath || !model?.type) return
     setLoading(true)
@@ -79,6 +78,7 @@ export function TtsScreen() {
           engine.destroy().catch(() => {})
           return
         }
+        current = engine
         setLoadMs(Date.now() - started)
         setTts(engine)
         log.event(SCOPE, `loaded ${model.id} in ${Date.now() - started} ms`)
@@ -90,11 +90,20 @@ export function TtsScreen() {
       })
       .finally(() => !cancelled && setLoading(false))
 
+    // Runs when an option changes and when the screen closes; a voice holds
+    // hundreds of MB until it's destroyed.
     return () => {
       cancelled = true
+      current?.destroy().catch(() => {})
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modelPath, model?.type, settings.ttsSpeed, settings.ttsPlayback, settings.provider, settings.numThreads])
+
+  const stop = async () => {
+    await tts?.stop().catch(() => {})
+    // A stopped utterance never calls onDone.
+    setSpeaking(false)
+    log.event(SCOPE, 'stopped')
+  }
 
   const speak = async () => {
     if (!tts) return
@@ -177,7 +186,7 @@ export function TtsScreen() {
           onPress={speak}
           style={{ flex: 1 }}
         />
-        <Button title="Stop" variant="danger" disabled={!tts} onPress={() => tts?.stop()} />
+        <Button title="Stop" variant="danger" disabled={!tts} onPress={stop} />
       </Row>
 
       {/* The payoff of splitting the callback: these two numbers differ a lot. */}

@@ -8,6 +8,7 @@ import { ErrorCard } from '../components/ErrorCard'
 import { Button, Card, Faint, Label, Picker, Row, Stat } from '../components/ui'
 import { ProviderPicker } from '../components/ProviderPicker'
 import { AudioSourcePicker } from '../components/AudioSourcePicker'
+import { useUnmounted } from '../lib/useUnmounted'
 import { s, useAppTheme } from '../theme'
 import { ms } from '../lib/format'
 import { log } from '../lib/log'
@@ -56,6 +57,8 @@ export function SttStreamingScreen() {
   const modelPath = readyPath(selectedId)
   const model = streamingModels.find((m) => m.id === selectedId)
 
+  const unmounted = useUnmounted()
+
   useEffect(() => {
     return () => {
       stt?.destroy().catch(() => {})
@@ -103,11 +106,7 @@ export function SttStreamingScreen() {
         provider: settings.provider,
         numThreads: settings.numThreads,
       })
-      const loaded = Date.now() - t0
-      setLoadMs(loaded)
-      log.event(SCOPE, `model loaded in ${loaded} ms`)
 
-      startedAt.current = Date.now()
       await engine.startStreaming(
         {
           onPartial: (text) => {
@@ -127,6 +126,16 @@ export function SttStreamingScreen() {
         },
         { mic: !useTest }
       )
+      if (unmounted.current) {
+        await engine.destroy()
+        return
+      }
+
+      // create() only checks the files; the model itself loads when recognition starts.
+      const loaded = Date.now() - t0
+      setLoadMs(loaded)
+      log.event(SCOPE, `model loaded in ${loaded} ms`)
+      startedAt.current = Date.now()
 
       setStt(engine)
       setRunning(true)

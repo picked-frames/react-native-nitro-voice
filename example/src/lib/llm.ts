@@ -1,3 +1,4 @@
+import { Platform } from 'react-native'
 import { initLlama, type LlamaContext, type RNLlamaOAICompatibleMessage } from 'llama.rn'
 
 /**
@@ -12,6 +13,20 @@ const SYSTEM_PROMPT =
 
 /** Earlier exchanges sent along as context. Each is two messages. */
 const HISTORY_EXCHANGES = 4
+
+/**
+ * Android stays on the CPU. llama.rn's OpenCL backend only handles Q4_0 and
+ * Q6_K models. It accepts our Q4_K_M anyway, but on a Galaxy S23 that ran at
+ * 2.5 tokens/s (the CPU does over 50), garbled the reply and took 1 GB of
+ * graphics memory.
+ *
+ * `no_gpu_devices` works on Android despite its iOS-only doc comment; with
+ * just `n_gpu_layers: 0` the GPU is still opened, for another 400 MB.
+ * `no_extra_bufts` skips a second, repacked copy of the weights. That costs
+ * about half a second a reply but saves over 300 MB, and Android kills the app
+ * when three models don't fit.
+ */
+const ANDROID_CPU = { n_gpu_layers: 0, no_gpu_devices: true, no_extra_bufts: true }
 
 export interface Reply {
   text: string
@@ -39,16 +54,16 @@ export class LocalChat {
     const context = await initLlama({
       model: modelPath,
       n_ctx: 2048,
-      // Metal on iOS, OpenCL on Adreno. llama.rn falls back to the CPU where
-      // neither is available, and says why in `reasonNoGPU`.
-      n_gpu_layers: 99,
+      ...(Platform.OS === 'ios' ? { n_gpu_layers: 99 } : ANDROID_CPU),
     })
     return new LocalChat(context, Date.now() - t)
   }
 
   /** Where the layers ended up, for diagnostics. */
   get backend(): string {
-    return this.context.gpu ? 'GPU' : `CPU (${this.context.reasonNoGPU || 'no GPU'})`
+    if (this.context.gpu) return 'GPU'
+    // On Android the CPU is our choice, so there's no reason to report.
+    return Platform.OS === 'ios' ? `CPU (${this.context.reasonNoGPU || 'no GPU'})` : 'CPU'
   }
 
   /**

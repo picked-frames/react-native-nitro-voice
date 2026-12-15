@@ -57,6 +57,10 @@ export function AssistantScreen() {
   const llm = useRef<LocalChat | null>(null)
   /** The reply in progress, so a stop can wait for it before releasing the LLM. */
   const thinking = useRef<Promise<unknown> | null>(null)
+  /** The engines being loaded, so a stop can wait for them before freeing them. */
+  const loading = useRef<Promise<void> | null>(null)
+  /** Goes up on every stop, so a start still loading can tell it was abandoned. */
+  const session = useRef(0)
   const turnStart = useRef(0)
   /** From a transcript until the reply has finished playing. */
   const responding = useRef(false)
@@ -87,7 +91,8 @@ export function AssistantScreen() {
     }
   })
 
-  const teardown = useCallback(async () => {
+  /** Frees whatever is loaded. */
+  const release = useCallback(async () => {
     cancelFeed()
     testMode.current = false
     pendingClips.current = []
@@ -111,6 +116,13 @@ export function AssistantScreen() {
     await recogniser?.destroy().catch(() => {})
     await engine?.destroy().catch(() => {})
   }, [cancelFeed])
+
+  const teardown = useCallback(async () => {
+    session.current += 1
+    // Loading can't be interrupted, only left to stop at the next engine.
+    await loading.current
+    await release()
+  }, [release])
 
   const fail = (e: unknown) => {
     const msg = e instanceof Error ? e.message : String(e)
@@ -219,8 +231,18 @@ export function AssistantScreen() {
     if (testMode.current && pendingClips.current.length > 0) playNextClip()
   }
 
-  const start = async () => {
+  const start = () => {
+    if (loading.current) return
+    loading.current = load().finally(() => {
+      loading.current = null
+    })
+  }
+
+  /** Loads the engines and starts listening. Never rejects. */
+  const load = async () => {
     if (!ready || !sttModel?.type || !ttsModel?.type) return
+    const mine = session.current
+    const abandoned = () => session.current !== mine
     setStarting(true)
     setError(undefined)
     setTurns([])
@@ -241,6 +263,7 @@ export function AssistantScreen() {
         provider: settings.provider,
         numThreads: settings.numThreads,
       })
+      if (abandoned()) return
 
       stt.current = await NitroSTT.create({
         modelDir: sttPath!,
@@ -255,6 +278,7 @@ export function AssistantScreen() {
         llm.current = chat
         setLlmInfo({ label: llmModel.label, backend: chat.backend, loadMs: chat.loadMs })
         log.event(SCOPE, `${llmModel.label} loaded in ${chat.loadMs} ms on ${chat.backend}`)
+        if (abandoned()) return
       }
 
       await stt.current.startVADGated(
@@ -281,13 +305,14 @@ export function AssistantScreen() {
         },
         { mic: !useTest }
       )
+      if (abandoned()) return
 
       setPhase('listening')
       log.event(SCOPE, 'assistant running')
       if (useTest) playNextClip()
     } catch (e) {
       fail(e)
-      await teardown()
+      await release()
     } finally {
       setStarting(false)
     }

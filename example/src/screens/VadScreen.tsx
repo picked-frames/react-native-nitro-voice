@@ -7,6 +7,7 @@ import { Diagnostics } from '../components/Diagnostics'
 import { ErrorCard } from '../components/ErrorCard'
 import { Button, Card, Faint, Label, Picker, ProgressBar, Row, Slider, Stat } from '../components/ui'
 import { AudioSourcePicker } from '../components/AudioSourcePicker'
+import { useUnmounted } from '../lib/useUnmounted'
 import { s, useAppTheme } from '../theme'
 import { log } from '../lib/log'
 import { ensureMicPermission } from '../lib/permissions'
@@ -65,6 +66,8 @@ export function VadScreen() {
     log.event(SCOPE, 'stopped')
   }
 
+  const unmounted = useUnmounted()
+
   useEffect(() => {
     return () => {
       audio?.destroy()
@@ -107,6 +110,10 @@ export function VadScreen() {
         threshold: settings.vadThreshold,
         minSilenceDuration: settings.vadMinSilence,
       })
+      if (unmounted.current) {
+        v.destroy()
+        return
+      }
       setWindowSize(v.windowSize)
       log.event(SCOPE, `VAD ready — window ${v.windowSize} samples (${((v.windowSize / 16000) * 1000).toFixed(0)} ms)`)
 
@@ -130,6 +137,11 @@ export function VadScreen() {
       } else {
         const a = await NitroAudio.create({ sampleRate: 16000 })
         await a.start({ onFrame: (buf) => handleFrame(v, buf) })
+        if (unmounted.current) {
+          a.destroy()
+          v.destroy()
+          return
+        }
 
         setVad(v)
         setAudio(a)
