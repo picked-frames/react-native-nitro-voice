@@ -8,16 +8,24 @@ class AudioCapture {
 
   private var audioEngine: AVAudioEngine?
   private let targetSampleRate: Double
+  private var holdsSession = false
 
   init(targetSampleRate: Double = 16000) {
     self.targetSampleRate = targetSampleRate
   }
 
   func start() throws {
-    let session = AVAudioSession.sharedInstance()
-    try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP])
-    try session.setActive(true)
+    try AudioSession.beginCapture()
+    holdsSession = true
+    do {
+      try startEngine()
+    } catch {
+      stop()
+      throw error
+    }
+  }
 
+  private func startEngine() throws {
     let engine = AVAudioEngine()
     let inputNode = engine.inputNode
     let inputFormat = inputNode.outputFormat(forBus: 0)
@@ -78,7 +86,11 @@ class AudioCapture {
     audioEngine?.stop()
     audioEngine = nil
 
-    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    // stop() also runs from deinit, so give the session back only once.
+    if holdsSession {
+      holdsSession = false
+      AudioSession.endCapture()
+    }
   }
 
   deinit {

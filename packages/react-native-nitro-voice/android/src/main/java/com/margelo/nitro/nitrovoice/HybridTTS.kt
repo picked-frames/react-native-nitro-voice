@@ -2,6 +2,7 @@ package com.margelo.nitro.nitrovoice
 
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioTimestamp
 import android.media.AudioTrack
 import androidx.annotation.Keep
 import com.facebook.proguard.annotations.DoNotStrip
@@ -22,17 +23,34 @@ import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
 
 @Keep
 @DoNotStrip
 class HybridTTS : HybridTTSSpec() {
 
   // State
-  private var tts: OfflineTts? = null
-  @Volatile private var isSpeaking = false
+  @Volatile private var tts: OfflineTts? = null
+
+  // The sherpa JNI casts the engine pointer without validating it, so freeing it
+  // under an in-flight generate is a use-after-free. Generating holds the read
+  // side and freeing takes the write side, so a free always waits. There is no
+  // timeout: cancelling only takes effect between sentences, and one sentence of
+  // a large voice can take several seconds on a phone.
+  private val engineLock = ReentrantReadWriteLock()
   private var modelConfig: TTSConfig? = null
   @Volatile private var audioTrack: AudioTrack? = null
   @Volatile private var playbackEnabled = true
+
+  // Frames written to audioTrack since it was created or last flushed: the same
+  // origin its playback position counts from. The position runs on across
+  // utterances, so it can't be compared with one utterance's length. Guarded by
+  // frameLock; flushes tells a write that a flush happened while it blocked.
+  private val frameLock = Any()
+  private var framesOnTrack = 0L
+  private var flushes = 0L
 
   // Monotonic token identifying the current utterance. A boolean can't express
   // "cancel generation N" — with one, a stop() followed by a new speak() would
@@ -59,8 +77,7 @@ class HybridTTS : HybridTTSSpec() {
       // Re-initializing would otherwise leak the previous engine and leave a
       // shut-down executor in place.
       generation.incrementAndGet()
-      tts?.release()
-      tts = null
+      releaseEngine()
       if (playbackExecutor.isShutdown) {
         playbackExecutor = Executors.newSingleThreadExecutor()
       }
@@ -159,8 +176,61 @@ class HybridTTS : HybridTTSSpec() {
     }
   }
 
+  /** Frees the engine once nothing is generating with it. */
+  private fun releaseEngine() = engineLock.write {
+    val engine = tts
+    tts = null
+    engine?.release()
+  }
+
+  /** Writes [samples] to [track], blocking while its buffer is full. */
+  private fun writeToTrack(track: AudioTrack, samples: FloatArray) {
+    val before = synchronized(frameLock) { flushes }
+    val written = track.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
+    synchronized(frameLock) {
+      if (written > 0 && flushes == before) framesOnTrack += written
+    }
+  }
+
+  /** Drops whatever hasn't been played. Also unblocks a write in progress. */
+  private fun flushTrack() = synchronized(frameLock) {
+    audioTrack?.pause()
+    audioTrack?.flush()
+    framesOnTrack = 0
+    flushes++
+  }
+
+  /**
+   * Waits until everything written to [track] has been heard, or until
+   * [cancelled]. The playback position counts frames handed to the output, which
+   * a speaker, and Bluetooth above all, plays a little later. The timestamp
+   * counts frames presented, but isn't always available, so it only gets a
+   * short extra wait.
+   */
+  private fun awaitPlayed(track: AudioTrack, cancelled: () -> Boolean) {
+    val total = synchronized(frameLock) { framesOnTrack }
+
+    var deadline = System.currentTimeMillis() + 30_000
+    // getPlaybackHeadPosition() is an unsigned frame count in an Int.
+    while ((track.playbackHeadPosition.toLong() and 0xFFFFFFFFL) < total) {
+      if (cancelled() || System.currentTimeMillis() >= deadline) return
+      Thread.sleep(10)
+    }
+
+    val timestamp = AudioTimestamp()
+    deadline = System.currentTimeMillis() + 500
+    while (track.getTimestamp(timestamp) && timestamp.framePosition < total) {
+      if (cancelled() || System.currentTimeMillis() >= deadline) return
+      Thread.sleep(10)
+    }
+  }
+
   private fun setupAudioTrack(sampleRate: Int) {
     audioTrack?.release()
+    synchronized(frameLock) {
+      framesOnTrack = 0
+      flushes++
+    }
     val bufferSize = AudioTrack.getMinBufferSize(
       sampleRate,
       AudioFormat.CHANNEL_OUT_MONO,
@@ -195,19 +265,16 @@ class HybridTTS : HybridTTSSpec() {
     onDone: () -> Unit
   ): Promise<Unit> {
     return Promise.async {
-      val ttsInstance = tts
+      val currentSampleRate = engineLock.read { tts?.sampleRate()?.toDouble() }
         ?: throw IllegalStateException("Not initialized. Call initialize() first.")
 
       val myGeneration = generation.incrementAndGet()
-      isSpeaking = true
 
       val genConfig = GenerationConfig(
         sid = modelConfig?.speakerId?.toInt() ?: 0,
         speed = modelConfig?.speed?.toFloat() ?: 1.0f
       )
 
-      val currentSampleRate = ttsInstance.sampleRate().toDouble()
-      var framesWritten = 0L
       var samplesProduced = 0L
 
       // Restart the track in case a previous stop() paused it.
@@ -228,13 +295,12 @@ class HybridTTS : HybridTTSSpec() {
         onAudioChunk(buffer, currentSampleRate)
 
         if (playbackEnabled) {
-          framesWritten += samples.size
           try {
             playbackExecutor.execute {
               if (generation.get() != myGeneration) return@execute
               val track = audioTrack ?: return@execute
               try {
-                track.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
+                writeToTrack(track, samples)
               } catch (e: IllegalStateException) {
                 // Track was released underneath us — drop the chunk.
               }
@@ -260,14 +326,13 @@ class HybridTTS : HybridTTSSpec() {
           0
         }
       }
-      val audio = try {
-        ttsInstance.generateWithConfigAndCallback(text, genConfig, callback)
-      } finally {
-        isSpeaking = false
+      // Re-read inside the lock: destroy() may have freed the engine since.
+      val audio = engineLock.read {
+        tts?.generateWithConfigAndCallback(text, genConfig, callback)
       }
 
       // Suppress callbacks for an utterance that stop()/destroy() superseded.
-      if (generation.get() != myGeneration) return@async
+      if (audio == null || generation.get() != myGeneration) return@async
 
       // Not every model family streams: as of sherpa-onnx 2.0.1, Kitten never
       // calls the callback and only returns the finished utterance.
@@ -286,20 +351,12 @@ class HybridTTS : HybridTTSSpec() {
       // Wait for the audio to actually be heard. Queued writes drain first
       // because the executor is serial; then the track still holds buffered
       // frames that haven't reached the speaker.
-      val total = framesWritten
       try {
         playbackExecutor.execute {
           if (generation.get() != myGeneration) return@execute
           val track = audioTrack ?: return@execute
-          val deadline = System.currentTimeMillis() + 30_000
           try {
-            while (System.currentTimeMillis() < deadline) {
-              if (generation.get() != myGeneration) return@execute
-              // getPlaybackHeadPosition() is an unsigned frame count in an Int.
-              val played = track.playbackHeadPosition.toLong() and 0xFFFFFFFFL
-              if (played >= total) break
-              Thread.sleep(10)
-            }
+            awaitPlayed(track) { generation.get() != myGeneration }
           } catch (e: IllegalStateException) {
             // Track released while draining.
           }
@@ -318,9 +375,7 @@ class HybridTTS : HybridTTSSpec() {
       // Bumping the token both aborts the generation callback and invalidates
       // every playback write and drain-wait still queued on playbackExecutor.
       generation.incrementAndGet()
-      // pause() + flush() also unblocks a writer sitting in WRITE_BLOCKING.
-      audioTrack?.pause()
-      audioTrack?.flush()
+      flushTrack()
       audioTrack?.play() // ready for next speak()
     }
   }
@@ -331,24 +386,14 @@ class HybridTTS : HybridTTSSpec() {
 
       // Unblock any writer parked in WRITE_BLOCKING, then drain the queue before
       // touching the track.
-      audioTrack?.pause()
-      audioTrack?.flush()
+      flushTrack()
       playbackExecutor.shutdownNow()
       playbackExecutor.awaitTermination(500, TimeUnit.MILLISECONDS)
-
-      // The sherpa JNI casts the engine pointer without validating it, so freeing
-      // it under an in-flight generateWithConfigAndCallback is a use-after-free.
-      // Wait (bounded) for the callback loop to unwind.
-      val deadline = System.currentTimeMillis() + 2000
-      while (isSpeaking && System.currentTimeMillis() < deadline) {
-        Thread.sleep(10)
-      }
 
       audioTrack?.stop()
       audioTrack?.release()
       audioTrack = null
-      tts?.release()
-      tts = null
+      releaseEngine()
     }
   }
 

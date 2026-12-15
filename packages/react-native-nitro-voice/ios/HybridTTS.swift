@@ -10,7 +10,15 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
   // MARK: - State
 
   private var tts: OpaquePointer?
-  private var isSpeaking = false
+
+  // sherpa dereferences the engine pointer without validating it, so freeing it
+  // under an in-flight generate is a use-after-free. Counting the calls using it
+  // lets a free wait for all of them. There is no timeout: cancelling only takes
+  // effect between sentences, and one sentence of a large voice can take several
+  // seconds on a phone.
+  private let engineUse = NSCondition()
+  private var engineUsers = 0
+
   private var modelConfig: TTSConfig?
   private var playbackEnabled = true
 
@@ -27,6 +35,8 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
   private var generationFinished = false
   private var doneFired = false
 
+  // Guards the player and its engine while they are started, stopped or replaced.
+  private let playerLock = NSLock()
   private var audioEngine: AVAudioEngine?
   private var playerNode: AVAudioPlayerNode?
   private var audioFormat: AVAudioFormat?
@@ -57,6 +67,32 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
     return _generation
   }
 
+  // MARK: - Engine lifetime
+
+  /// The engine, kept alive until the matching `endUsingEngine()`.
+  private func beginUsingEngine() -> OpaquePointer? {
+    engineUse.lock(); defer { engineUse.unlock() }
+    guard let tts = tts else { return nil }
+    engineUsers += 1
+    return tts
+  }
+
+  private func endUsingEngine() {
+    engineUse.lock(); defer { engineUse.unlock() }
+    engineUsers -= 1
+    engineUse.broadcast()
+  }
+
+  /// Frees the engine once nothing is generating with it.
+  private func releaseEngine() {
+    engineUse.lock(); defer { engineUse.unlock() }
+    // Cleared first, so no new call can start using it while this waits.
+    guard let engine = tts else { return }
+    tts = nil
+    while engineUsers > 0 { engineUse.wait() }
+    SherpaOnnxDestroyOfflineTts(engine)
+  }
+
   // MARK: - Initialize
 
   func initialize(config: TTSConfig) throws -> Promise<Void> {
@@ -64,10 +100,7 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
       // Re-initializing would otherwise leak the previous engine and leave a
       // second AVAudioEngine running on the session.
       self.bumpGeneration()
-      if let existing = self.tts {
-        SherpaOnnxDestroyOfflineTts(existing)
-        self.tts = nil
-      }
+      self.releaseEngine()
       self.teardownAudioEngine()
 
       self.modelConfig = config
@@ -166,14 +199,6 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
   }
 
   private func setupAudioEngine(sampleRate: Double) {
-    do {
-      let session = AVAudioSession.sharedInstance()
-      try session.setCategory(.playback, mode: .default)
-      try session.setActive(true)
-    } catch {
-      ttsLog.error("Audio session setup failed: \(error)")
-    }
-
     let engine = AVAudioEngine()
     let player = AVAudioPlayerNode()
     guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false) else {
@@ -184,26 +209,51 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
     engine.attach(player)
     engine.connect(player, to: engine.mainMixerNode, format: format)
 
-    do {
-      try engine.start()
-      player.play()
-    } catch {
-      ttsLog.error("AVAudioEngine start failed: \(error)")
-      return
-    }
-
+    playerLock.lock()
     audioEngine = engine
     playerNode = player
     audioFormat = format
-    ttsLog.info("AVAudioEngine started — sampleRate=\(sampleRate)")
+    playerLock.unlock()
+    AudioSession.addPlayer()
+
+    // Not fatal: speak() tries again, and reports it if it still fails.
+    do {
+      try startPlayer()
+      ttsLog.info("AVAudioEngine started — sampleRate=\(sampleRate)")
+    } catch {
+      ttsLog.error("AVAudioEngine start failed: \(error)")
+    }
+  }
+
+  /// Gets the player running, if this voice plays its own audio. The system
+  /// stops the engine whenever the audio route or session changes, such as when
+  /// the mic opens or a call comes in. Audio scheduled on a stopped engine is
+  /// never played, and onDone would never fire.
+  private func startPlayer() throws {
+    playerLock.lock(); defer { playerLock.unlock() }
+    guard let engine = audioEngine, let player = playerNode else { return }
+
+    try AudioSession.preparePlayback(beforeChange: {
+      player.stop()
+      engine.stop()
+    })
+    if !engine.isRunning {
+      player.stop()
+      try engine.start()
+    }
+    if !player.isPlaying { player.play() }
   }
 
   private func teardownAudioEngine() {
+    playerLock.lock()
+    let hadEngine = audioEngine != nil
     playerNode?.stop()
     audioEngine?.stop()
     audioEngine = nil
     playerNode = nil
     audioFormat = nil
+    playerLock.unlock()
+    if hadEngine { AudioSession.removePlayer() }
   }
 
   // MARK: - Speak
@@ -215,23 +265,24 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
     onDone: @escaping () -> Void
   ) throws -> Promise<Void> {
     return Promise.async {
-      guard let tts = self.tts else {
+      guard let tts = self.beginUsingEngine() else {
         throw RuntimeError.error(withMessage: "Not initialized. Call initialize() first.")
       }
 
       let myGeneration = self.bumpGeneration()
-      self.isSpeaking = true
+
+      do {
+        try self.startPlayer()
+      } catch {
+        self.endUsingEngine()
+        throw error
+      }
 
       self.drainLock.lock()
       self.pendingBuffers = 0
       self.generationFinished = false
       self.doneFired = false
       self.drainLock.unlock()
-
-      // Restart player node in case it was stopped by a previous stop() call
-      if let player = self.playerNode, !player.isPlaying {
-        player.play()
-      }
 
       var genConfig = SherpaOnnxGenerationConfig()
       genConfig.sid = Int32(self.modelConfig?.speakerId ?? 0)
@@ -279,7 +330,7 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
         }
       }
 
-      self.isSpeaking = false
+      self.endUsingEngine()
 
       // Suppress callbacks for an utterance that stop()/destroy() superseded.
       guard self.currentGeneration() == myGeneration else { return }
@@ -322,7 +373,9 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
     drainLock.unlock()
 
     player.scheduleBuffer(pcm, at: nil, options: [], completionCallbackType: .dataPlayedBack) { [weak self] _ in
-      guard let self = self else { return }
+      // Stopping the player also completes its buffers. The count belongs to the
+      // current utterance, so one from an earlier utterance mustn't change it.
+      guard let self = self, self.currentGeneration() == generation else { return }
       self.drainLock.lock()
       self.pendingBuffers -= 1
       let drained = self.pendingBuffers == 0 && self.generationFinished
@@ -355,9 +408,10 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
       self.generationFinished = false
       self.doneFired = true
       self.drainLock.unlock()
-      // Stop and immediately restart so the player is ready for the next speak()
+      // The next speak() starts it again.
+      self.playerLock.lock()
       self.playerNode?.stop()
-      self.playerNode?.play()
+      self.playerLock.unlock()
     }
   }
 
@@ -366,18 +420,7 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
       self.bumpGeneration()
       self.teardownAudioEngine()
 
-      // sherpa dereferences the engine pointer without validating it, so freeing
-      // it under an in-flight generate is a use-after-free. Wait (bounded) for
-      // the callback loop to unwind.
-      let deadline = Date().addingTimeInterval(2.0)
-      while self.isSpeaking && Date() < deadline {
-        Thread.sleep(forTimeInterval: 0.01)
-      }
-
-      if let tts = self.tts {
-        SherpaOnnxDestroyOfflineTts(tts)
-        self.tts = nil
-      }
+      self.releaseEngine()
     }
   }
 

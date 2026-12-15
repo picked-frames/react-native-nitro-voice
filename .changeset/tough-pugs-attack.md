@@ -28,7 +28,8 @@ Fix several native correctness bugs, split the TTS completion callback, add 10 S
 - **Native handles could be freed while in use.** All recognizer, stream and VAD lifecycle now runs on the same worker that processes audio; sherpa dereferences these pointers without validating them.
 - Sessions no longer leak the previous recognizer on restart, can no longer pair a new recognizer with an old stream, no longer drop the first audio after `startStreaming`, and no longer misroute audio between streaming and VAD-gated modes.
 - `speak()` cancellation uses a generation token, so a `stop()` followed by a new `speak()` can no longer resurrect the cancelled utterance.
-- `destroy()` waits for in-flight generation before freeing the engine, and drains playback before releasing the audio track.
+- `destroy()` waits for in-flight generation before freeing the engine, however long the sentence takes, and drains playback before releasing the audio track.
+- **iOS TTS was silent after the microphone had been used.** Opening or closing the mic stops the voice's audio engine, and `speak()` queued audio on it without restarting it. It now restarts playback first and rejects if it can't. Closing the mic also no longer deactivates the audio session while a voice is loaded.
 - Exceptions can no longer escape the Android TTS generation callback into JNI, which does not clear pending exceptions.
 - Fixed a leak of the audio buffer returned by `SherpaOnnxOfflineTtsGenerateWithConfig` on iOS, and a model leak when `initialize()` was called twice.
 - Added a `LICENSE` file at the repository root so the MIT licence is detected.
