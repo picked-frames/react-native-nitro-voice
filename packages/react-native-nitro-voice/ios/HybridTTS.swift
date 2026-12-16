@@ -1,7 +1,6 @@
 import Foundation
 import NitroModules
 import OSLog
-import AVFoundation
 
 private let ttsLog = Logger(subsystem: "com.nitrovoice", category: "TTS")
 
@@ -28,18 +27,8 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
   private let genLock = NSLock()
   private var _generation: Int64 = 0
 
-  // Playback drain tracking, so onDone can fire when the audio has actually
-  // been heard rather than when the last sample was produced.
-  private let drainLock = NSLock()
-  private var pendingBuffers = 0
-  private var generationFinished = false
-  private var doneFired = false
-
-  // Guards the player and its engine while they are started, stopped or replaced.
-  private let playerLock = NSLock()
-  private var audioEngine: AVAudioEngine?
-  private var playerNode: AVAudioPlayerNode?
-  private var audioFormat: AVAudioFormat?
+  /// Set only when the library plays the audio. Guarded by `genLock`.
+  private var _player: SpeechPlayer?
 
   // MARK: - Properties
 
@@ -65,6 +54,20 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
   private func currentGeneration() -> Int64 {
     genLock.lock(); defer { genLock.unlock() }
     return _generation
+  }
+
+  private func currentPlayer() -> SpeechPlayer? {
+    genLock.lock(); defer { genLock.unlock() }
+    return _player
+  }
+
+  /// Swaps the player and closes the old one.
+  private func replacePlayer(with player: SpeechPlayer?) {
+    genLock.lock()
+    let old = _player
+    _player = player
+    genLock.unlock()
+    old?.close()
   }
 
   // MARK: - Engine lifetime
@@ -101,7 +104,7 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
       // second AVAudioEngine running on the session.
       self.bumpGeneration()
       self.releaseEngine()
-      self.teardownAudioEngine()
+      self.replacePlayer(with: nil)
 
       self.modelConfig = config
       self.playbackEnabled = config.playback ?? true
@@ -191,69 +194,18 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
       // When playback is disabled we deliberately skip AVAudioEngine setup —
       // that also avoids taking over the app's AVAudioSession category.
       if self.playbackEnabled {
-        self.setupAudioEngine(sampleRate: sr)
+        let player = try SpeechPlayer(sampleRate: sr)
+        self.replacePlayer(with: player)
+        // Not fatal: speak() tries again, and rejects if it still fails.
+        do {
+          try player.prepare()
+        } catch {
+          ttsLog.error("Couldn't start playback: \(error)")
+        }
       } else {
         ttsLog.info("playback disabled — audio is delivered via onAudioChunk only")
       }
     }
-  }
-
-  private func setupAudioEngine(sampleRate: Double) {
-    let engine = AVAudioEngine()
-    let player = AVAudioPlayerNode()
-    guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false) else {
-      ttsLog.error("Failed to create AVAudioFormat for sampleRate=\(sampleRate)")
-      return
-    }
-
-    engine.attach(player)
-    engine.connect(player, to: engine.mainMixerNode, format: format)
-
-    playerLock.lock()
-    audioEngine = engine
-    playerNode = player
-    audioFormat = format
-    playerLock.unlock()
-    AudioSession.addPlayer()
-
-    // Not fatal: speak() tries again, and reports it if it still fails.
-    do {
-      try startPlayer()
-      ttsLog.info("AVAudioEngine started — sampleRate=\(sampleRate)")
-    } catch {
-      ttsLog.error("AVAudioEngine start failed: \(error)")
-    }
-  }
-
-  /// Gets the player running, if this voice plays its own audio. The system
-  /// stops the engine whenever the audio route or session changes, such as when
-  /// the mic opens or a call comes in. Audio scheduled on a stopped engine is
-  /// never played, and onDone would never fire.
-  private func startPlayer() throws {
-    playerLock.lock(); defer { playerLock.unlock() }
-    guard let engine = audioEngine, let player = playerNode else { return }
-
-    try AudioSession.preparePlayback(beforeChange: {
-      player.stop()
-      engine.stop()
-    })
-    if !engine.isRunning {
-      player.stop()
-      try engine.start()
-    }
-    if !player.isPlaying { player.play() }
-  }
-
-  private func teardownAudioEngine() {
-    playerLock.lock()
-    let hadEngine = audioEngine != nil
-    playerNode?.stop()
-    audioEngine?.stop()
-    audioEngine = nil
-    playerNode = nil
-    audioFormat = nil
-    playerLock.unlock()
-    if hadEngine { AudioSession.removePlayer() }
   }
 
   // MARK: - Speak
@@ -271,18 +223,17 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
 
       let myGeneration = self.bumpGeneration()
 
+      let isCurrent = { [weak self] in self?.currentGeneration() == myGeneration }
+      let player = self.currentPlayer()
+
       do {
-        try self.startPlayer()
+        try player?.begin(myGeneration) {
+          if isCurrent() { onDone() }
+        }
       } catch {
         self.endUsingEngine()
         throw error
       }
-
-      self.drainLock.lock()
-      self.pendingBuffers = 0
-      self.generationFinished = false
-      self.doneFired = false
-      self.drainLock.unlock()
 
       var genConfig = SherpaOnnxGenerationConfig()
       genConfig.sid = Int32(self.modelConfig?.speakerId ?? 0)
@@ -291,12 +242,8 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
       let callbackContext = TTSCallbackContext(
         onChunk: onAudioChunk,
         sampleRate: Double(SherpaOnnxOfflineTtsSampleRate(tts)),
-        isCurrent: { [weak self] in self?.currentGeneration() == myGeneration },
-        schedule: { [weak self] pcm in
-          self?.schedule(pcm, generation: myGeneration, onDone: onDone)
-        },
-        playerNode: self.playerNode,
-        audioFormat: self.audioFormat
+        isCurrent: isCurrent,
+        play: { samples, count in player?.enqueue(samples, count: count, for: myGeneration) }
       )
 
       let contextPtr = Unmanaged.passRetained(callbackContext).toOpaque()
@@ -351,49 +298,15 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
 
       DispatchQueue.main.async { onGenerated() }
 
-      // Generation is done; onDone waits for the scheduled audio to drain.
-      self.drainLock.lock()
-      self.generationFinished = true
-      let nothingPending = self.pendingBuffers == 0
-      self.drainLock.unlock()
-
-      if nothingPending {
-        self.fireDoneIfReady(generation: myGeneration, onDone: onDone)
+      if let player = player {
+        // onDone waits until the rest has been heard.
+        player.complete(myGeneration)
+      } else {
+        DispatchQueue.main.async {
+          if isCurrent() { onDone() }
+        }
       }
     }
-  }
-
-  /// Schedules one generated chunk and counts it, so onDone can wait for the
-  /// audio to actually be heard rather than merely produced.
-  private func schedule(_ pcm: AVAudioPCMBuffer, generation: Int64, onDone: @escaping () -> Void) {
-    guard let player = playerNode else { return }
-
-    drainLock.lock()
-    pendingBuffers += 1
-    drainLock.unlock()
-
-    player.scheduleBuffer(pcm, at: nil, options: [], completionCallbackType: .dataPlayedBack) { [weak self] _ in
-      // Stopping the player also completes its buffers. The count belongs to the
-      // current utterance, so one from an earlier utterance mustn't change it.
-      guard let self = self, self.currentGeneration() == generation else { return }
-      self.drainLock.lock()
-      self.pendingBuffers -= 1
-      let drained = self.pendingBuffers == 0 && self.generationFinished
-      self.drainLock.unlock()
-      if drained {
-        self.fireDoneIfReady(generation: generation, onDone: onDone)
-      }
-    }
-  }
-
-  private func fireDoneIfReady(generation: Int64, onDone: @escaping () -> Void) {
-    drainLock.lock()
-    let shouldFire = !doneFired
-    if shouldFire { doneFired = true }
-    drainLock.unlock()
-
-    guard shouldFire, currentGeneration() == generation else { return }
-    DispatchQueue.main.async { onDone() }
   }
 
   // MARK: - Stop / Destroy
@@ -402,24 +315,15 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
     return Promise.async {
       // Bumping the token aborts the in-flight generation at its next chunk and
       // suppresses its onGenerated/onDone.
-      self.bumpGeneration()
-      self.drainLock.lock()
-      self.pendingBuffers = 0
-      self.generationFinished = false
-      self.doneFired = true
-      self.drainLock.unlock()
-      // The next speak() starts it again.
-      self.playerLock.lock()
-      self.playerNode?.stop()
-      self.playerLock.unlock()
+      let stopped = self.bumpGeneration()
+      self.currentPlayer()?.cancel(upTo: stopped)
     }
   }
 
   func destroy() throws -> Promise<Void> {
     return Promise.async {
       self.bumpGeneration()
-      self.teardownAudioEngine()
-
+      self.replacePlayer(with: nil)
       self.releaseEngine()
     }
   }
@@ -443,9 +347,7 @@ private class TTSCallbackContext {
   let onChunk: (ArrayBuffer, Double) -> Void
   let sampleRate: Double
   let isCurrent: () -> Bool
-  let schedule: (AVAudioPCMBuffer) -> Void
-  let playerNode: AVAudioPlayerNode?
-  let audioFormat: AVAudioFormat?
+  let play: (UnsafePointer<Float>, Int) -> Void
   /// Samples handed out so far. Only touched on the generating thread.
   private(set) var delivered = 0
 
@@ -455,13 +357,7 @@ private class TTSCallbackContext {
     delivered += count
     let byteCount = count * MemoryLayout<Float>.size
 
-    if let format = audioFormat,
-       let pcmBuffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count)),
-       let channelData = pcmBuffer.floatChannelData {
-      pcmBuffer.frameLength = AVAudioFrameCount(count)
-      memcpy(channelData[0], samples, byteCount)
-      schedule(pcmBuffer)
-    }
+    play(samples, count)
 
     let buffer = ArrayBuffer.allocate(size: byteCount)
     memcpy(buffer.data, samples, byteCount)
@@ -476,15 +372,11 @@ private class TTSCallbackContext {
     onChunk: @escaping (ArrayBuffer, Double) -> Void,
     sampleRate: Double,
     isCurrent: @escaping () -> Bool,
-    schedule: @escaping (AVAudioPCMBuffer) -> Void,
-    playerNode: AVAudioPlayerNode?,
-    audioFormat: AVAudioFormat?
+    play: @escaping (UnsafePointer<Float>, Int) -> Void
   ) {
     self.onChunk = onChunk
     self.sampleRate = sampleRate
     self.isCurrent = isCurrent
-    self.schedule = schedule
-    self.playerNode = playerNode
-    self.audioFormat = audioFormat
+    self.play = play
   }
 }

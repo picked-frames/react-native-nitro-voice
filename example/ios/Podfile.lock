@@ -252,7 +252,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - NitroModules (0.36.5):
+  - NitroModules (0.37.2):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2657,7 +2657,7 @@ SPEC CHECKSUMS:
   FBLazyVector: 2138c6c2ab66c31bf5754dc18097fbc498a49c7f
   hermes-engine: 35975068890c71d4609534b47111140882468c3a
   llama-rn: 6fe4912369a04b00b820913a7a5fc427e924c6af
-  NitroModules: 452230d9b63c6c3f59dd97eeaa27ec3449271d4a
+  NitroModules: 5cd4cd681ddfbf7023b720bb042ff06345acce76
   NitroVoice: 3b26825ea132156229be05c541f7221e782739ad
   RCTDeprecation: 96f68ebf33f8762466b01d57d6e873c4f30efb07
   RCTRequired: 166eed8ad6d8440e73e56d09a9090366609823d2

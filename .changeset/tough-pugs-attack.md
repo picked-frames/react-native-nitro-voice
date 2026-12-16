@@ -8,6 +8,7 @@ Fix several native correctness bugs, split the TTS completion callback, add 10 S
 
 - `TTS.speak` now takes `onGenerated` and `onDone` instead of a single `onComplete`. `onComplete` fired when the last sample was *generated* — at a real-time factor of ~0.1 that is roughly ten times earlier than the audio finishes playing, so an app that reopened the microphone there would hear its own output. `onGenerated` keeps the old timing; `onDone` waits for playback to drain (and fires immediately after `onGenerated` when `playback: false`). `NitroTTS.speakUntilDone()` wraps the common case.
 - `startVADGated` takes a full `VADConfig` instead of a bare model path, so threshold and duration settings are no longer hardcoded and the VAD model family can be chosen.
+- Requires `react-native-nitro-modules` 0.37.2 or a later 0.37 release.
 
 **Added**
 
@@ -30,6 +31,7 @@ Fix several native correctness bugs, split the TTS completion callback, add 10 S
 - `speak()` cancellation uses a generation token, so a `stop()` followed by a new `speak()` can no longer resurrect the cancelled utterance.
 - `destroy()` waits for in-flight generation before freeing the engine, however long the sentence takes, and drains playback before releasing the audio track.
 - **iOS TTS was silent after the microphone had been used.** Opening or closing the mic stops the voice's audio engine, and `speak()` queued audio on it without restarting it. It now restarts playback first and rejects if it can't. Closing the mic also no longer deactivates the audio session while a voice is loaded.
+- **iOS speech interrupted partway never finished.** Opening the mic, a phone call or a change of audio route stopped playback for good, and `onDone` never fired. Playback now resumes from where it stopped. If it can't, the rest is skipped and `onDone` still fires.
 - Exceptions can no longer escape the Android TTS generation callback into JNI, which does not clear pending exceptions.
 - Fixed a leak of the audio buffer returned by `SherpaOnnxOfflineTtsGenerateWithConfig` on iOS, and a model leak when `initialize()` was called twice.
 - Added a `LICENSE` file at the repository root so the MIT licence is detected.
