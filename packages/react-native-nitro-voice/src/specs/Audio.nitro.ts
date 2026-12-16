@@ -27,6 +27,9 @@ export interface Audio extends HybridObject<{
   /**
    * Start capturing. `onFrame` is called from a native audio thread with
    * mono Float32 PCM. Frames are ~512 samples; do not assume an exact size.
+   *
+   * On iOS, a phone call or a change of audio route pauses capture. It resumes
+   * by itself, starting with up to 3 seconds of silence in place of the gap.
    */
   start(
     onFrame: (samples: ArrayBuffer, sampleRate: number) => void

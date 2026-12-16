@@ -83,15 +83,11 @@ final class SpeechPlayer: @unchecked Sendable {
       center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
         queue.async { self?.engineChanged() }
       },
-      center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { [weak self] note in
-        let info = note.userInfo
-        let type = (info?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
-        let options = (info?[AVAudioSessionInterruptionOptionKey] as? UInt).map(AVAudioSession.InterruptionOptions.init)
+      AudioSession.observeInterruptions { [weak self] interruption in
         queue.async {
-          if type == .began {
-            self?.interruptionBegan()
-          } else if type == .ended {
-            self?.interruptionEnded(shouldResume: options?.contains(.shouldResume) ?? false)
+          switch interruption {
+          case .began: self?.interruptionBegan()
+          case .ended(let shouldResume): self?.interruptionEnded(shouldResume: shouldResume)
           }
         }
       },

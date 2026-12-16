@@ -13,11 +13,20 @@ enum AudioSession {
 
   static func beginCapture() throws {
     lock.lock(); defer { lock.unlock() }
-    let session = AVAudioSession.sharedInstance()
-    try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP])
-    try session.setActive(true)
+    try setCaptureCategory()
+    try AVAudioSession.sharedInstance().setActive(true)
     setForCapture = true
     captures += 1
+  }
+
+  /// Gets the session back after something took it during a capture. Setting the
+  /// category again could stop a voice's engine, so only if it was changed.
+  static func resumeCapture() throws {
+    lock.lock(); defer { lock.unlock() }
+    if AVAudioSession.sharedInstance().category != .playAndRecord {
+      try setCaptureCategory()
+    }
+    try AVAudioSession.sharedInstance().setActive(true)
   }
 
   static func endCapture() {
@@ -51,6 +60,35 @@ enum AudioSession {
       setForCapture = false
     }
     try session.setActive(true)
+  }
+
+  enum Interruption {
+    case began
+    case ended(shouldResume: Bool)
+  }
+
+  /// Reports when something such as a phone call takes the audio and gives it
+  /// back, on whichever thread the system uses.
+  static func observeInterruptions(_ handler: @escaping (Interruption) -> Void) -> NSObjectProtocol {
+    return NotificationCenter.default.addObserver(
+      forName: AVAudioSession.interruptionNotification, object: nil, queue: nil
+    ) { note in
+      let info = note.userInfo
+      let type = (info?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
+      let options = (info?[AVAudioSessionInterruptionOptionKey] as? UInt).map(AVAudioSession.InterruptionOptions.init)
+      switch type {
+      case .began: handler(.began)
+      case .ended: handler(.ended(shouldResume: options?.contains(.shouldResume) ?? false))
+      default: break
+      }
+    }
+  }
+
+  /// Call with the lock held.
+  private static func setCaptureCategory() throws {
+    try AVAudioSession.sharedInstance().setCategory(
+      .playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP]
+    )
   }
 
   /// Lets other apps' audio resume. Call with the lock held.
