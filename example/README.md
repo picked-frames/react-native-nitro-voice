@@ -32,7 +32,7 @@ Install once from the repo root:
 npm install
 ```
 
-Then build and launch a dev client (the first iOS build downloads the sherpa-onnx frameworks, ~48 MiB):
+Then build and launch a dev client (the first iOS build downloads the sherpa-onnx frameworks, ~56 MiB):
 
 ```bash
 npx expo prebuild --clean

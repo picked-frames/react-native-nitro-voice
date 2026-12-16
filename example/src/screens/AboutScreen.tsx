@@ -7,7 +7,7 @@ import { s, useAppTheme } from '../theme'
 /** Maintained by hand — no build-time injection wired up yet. */
 const VERSIONS = {
   library: '0.1.1 (working tree)',
-  sherpaOnnx: 'v2.0.1',
+  sherpaOnnx: 'v2.0.4',
   nitroModules: '0.36.5',
   llamaRn: '0.13.0',
 }

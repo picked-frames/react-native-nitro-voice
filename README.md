@@ -43,7 +43,7 @@ Then run:
 cd ios && pod install
 ```
 
-CocoaPods downloads the sherpa-onnx and onnxruntime XCFrameworks from their upstream GitHub releases automatically on first install — about 48 MiB over the wire, expanding to roughly 190 MB on disk. No manual framework management required.
+CocoaPods downloads the sherpa-onnx and onnxruntime XCFrameworks from their upstream GitHub releases automatically on first install — about 56 MiB over the wire, expanding to roughly 220 MB on disk. No manual framework management required.
 
 ### Android Setup
 
@@ -111,7 +111,7 @@ Words missing from the lexicon are skipped rather than spelled out, so names and
 rare words can drop out of the audio. `speak()` rejects when nothing at all could
 be pronounced, which is also what a missing lexicon looks like.
 
-Kitten doesn't stream in sherpa-onnx 2.0.1: the whole utterance is generated
+Kitten doesn't stream in sherpa-onnx 2.0.4: the whole utterance is generated
 first and `onAudioChunk` fires once.
 
 ### VAD Model
@@ -170,7 +170,7 @@ The plugin intentionally does **not** set the iOS deployment target or Android `
 ]
 ```
 
-Then run `npx expo prebuild --clean` and build a dev client. The first iOS `pod install` downloads the sherpa-onnx frameworks (~48 MiB compressed).
+Then run `npx expo prebuild --clean` and build a dev client. The first iOS `pod install` downloads the sherpa-onnx frameworks (~56 MiB compressed).
 
 ## Permissions
 

@@ -334,8 +334,8 @@ class HybridTTS : HybridTTSSpec() {
       // Suppress callbacks for an utterance that stop()/destroy() superseded.
       if (audio == null || generation.get() != myGeneration) return@async
 
-      // Not every model family streams: as of sherpa-onnx 2.0.1, Kitten never
-      // calls the callback and only returns the finished utterance.
+      // Not every model family is sure to call the callback (Kitten didn't before
+      // sherpa-onnx 2.0.4), but the finished utterance is always returned.
       if (samplesProduced == 0L && audio.samples.isNotEmpty()) deliver(audio.samples)
 
       if (samplesProduced == 0L) throw IllegalStateException(NO_AUDIO_MESSAGE)

@@ -1,7 +1,7 @@
-sherpa_version = '2.0.1'
+sherpa_version = '2.0.4'
 sherpa_url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/xcframework/sherpa-onnx-v#{sherpa_version}-ios-static.xcframework.zip"
 # Matches the checksum in upstream's Package.swift for this version.
-sherpa_sha256 = '88aa569f71b7903e0bbdfbe6e2e114b3b95862b1ef0759eea3024f82926d7374'
+sherpa_sha256 = '4a4e58ea56acfb240003cb2fcf15c88117b3afbc75e779ab7fa12c7a005c8979'
 
 # sherpa-onnx no longer bundles onnxruntime for iOS; this is the version its
 # Package.swift pins (dependency on csukuangfj/onnxruntime-libs).

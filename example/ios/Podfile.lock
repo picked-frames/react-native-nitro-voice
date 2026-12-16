@@ -298,7 +298,7 @@ PODS:
     - ReactCommon/turbomodule/bridging
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
-    - sherpa-onnx-ios (= 2.0.1)
+    - sherpa-onnx-ios (= 2.0.4)
     - Yoga
   - RCTDeprecation (0.86.3)
   - RCTRequired (0.86.3)
@@ -2308,7 +2308,7 @@ PODS:
     - ReactNativeDependencies
     - SSZipArchive (~> 2.5.5)
     - Yoga
-  - sherpa-onnx-ios (2.0.1)
+  - sherpa-onnx-ios (2.0.4)
   - SSZipArchive (2.5.5)
   - Yoga (0.0.0)
 
@@ -2658,7 +2658,7 @@ SPEC CHECKSUMS:
   hermes-engine: 35975068890c71d4609534b47111140882468c3a
   llama-rn: 6fe4912369a04b00b820913a7a5fc427e924c6af
   NitroModules: 5cd4cd681ddfbf7023b720bb042ff06345acce76
-  NitroVoice: 3b26825ea132156229be05c541f7221e782739ad
+  NitroVoice: 5db63c235c48613d79604a6b6130f7f63835c97e
   RCTDeprecation: 96f68ebf33f8762466b01d57d6e873c4f30efb07
   RCTRequired: 166eed8ad6d8440e73e56d09a9090366609823d2
   RCTSwiftUI: e818198d11928a78c2b2afe281d072171dab617f
@@ -2737,7 +2737,7 @@ SPEC CHECKSUMS:
   RNFS: 89de7d7f4c0f6bafa05343c578f61118c8282ed8
   RNScreens: 7118cd7715c226856125b5bece3c4d9abec90356
   RNZipArchive: d2e50460c579f1cc099dda7f67d8c0c4eb3414f8
-  sherpa-onnx-ios: 979e7d25338113b641aff5f30b7f39b17f06fe8a
+  sherpa-onnx-ios: 56d947decb3cbd04c4a5be694e1452fb0a872ace
   SSZipArchive: c69881e8ac5521f0e622291387add5f60f30f3c4
   Yoga: 18b74b3ade30bebc1904004dfaceae1dd02a330a
 

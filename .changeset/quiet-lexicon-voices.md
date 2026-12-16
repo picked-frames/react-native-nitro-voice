@@ -2,7 +2,7 @@
 'react-native-nitro-voice': minor
 ---
 
-Move to sherpa-onnx 2.0.1, which removes espeak-ng: nothing GPL-licensed is linked any more.
+Move to sherpa-onnx 2.0.4, which removes espeak-ng: nothing GPL-licensed is linked any more.
 
 **Breaking**
 
@@ -16,7 +16,7 @@ Move to sherpa-onnx 2.0.1, which removes espeak-ng: nothing GPL-licensed is link
 **Changed**
 
 - `speak()` rejects when the model produces no audio — a missing lexicon, or text made only of words the lexicon doesn't contain — instead of resolving in silence.
-- Kitten doesn't stream under sherpa-onnx 2.0.1: the utterance is generated in one batch and `onAudioChunk` fires once.
+- Kitten doesn't stream under sherpa-onnx 2.0.4: the utterance is generated in one batch and `onAudioChunk` fires once.
 
 **Fixed**
 
@@ -24,4 +24,4 @@ Move to sherpa-onnx 2.0.1, which removes espeak-ng: nothing GPL-licensed is link
 
 **Size**
 
-- The iOS frameworks are ~48 MiB to download (~190 MB unpacked), down from ~74 MiB.
+- The iOS frameworks are ~56 MiB to download (~220 MB unpacked), down from ~74 MiB.
