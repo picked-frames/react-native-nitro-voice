@@ -9,6 +9,7 @@ Fully offline, on-device **Speech-to-Text** and **Text-to-Speech** for React Nat
 - All inference runs on-device — no network calls, no cloud dependency
 - Models are not bundled — consumers download and manage their own model files
 - Large models can use more memory than an older phone has — see [Memory](#memory) before choosing
+- Includes a skill for coding agents — see [Coding agents](#coding-agents)
 - New Architecture only (Nitro Modules)
 - iOS 16.4+, Android API 29+
 
@@ -625,18 +626,42 @@ type ExecutionProvider = 'cpu' | 'coreml' | 'xnnpack'
 
 ## Coding agents
 
-The package includes a [skill](https://github.com/picked-frames/react-native-nitro-voice/blob/main/packages/react-native-nitro-voice/skills/react-native-nitro-voice/SKILL.md)
-that tells a coding agent how to set the library up, choose models that fit the
-phones you support, and take turns without the app hearing itself. It matches the
-version you have installed. Add it with the [`skills`](https://github.com/vercel-labs/skills)
-tool, which finds skills in your installed packages:
+From version 0.2.1, the package includes a
+[skill](https://github.com/picked-frames/react-native-nitro-voice/blob/main/packages/react-native-nitro-voice/skills/react-native-nitro-voice/SKILL.md)
+for coding agents such as Claude Code, Codex and Cursor. It tells the agent how to
+set the library up, choose models that fit the phones you support, take turns
+without the app hearing itself, and track down common problems.
+
+**Add it.** In your app's folder, with the library already installed, run the
+[`skills`](https://github.com/vercel-labs/skills) tool:
 
 ```bash
 npx skills sync
 ```
 
-Or tell your agent to read
-`node_modules/react-native-nitro-voice/skills/react-native-nitro-voice/SKILL.md`.
+It links the skill from `node_modules` into the folder your agent reads, such as
+`.claude/skills/`, so it stays in step with the version you have installed. It also
+adds the links to `.gitignore`, so everyone on the team runs the command once.
+
+This needs Node 22.20 or later. On an older version, run
+`npx skills experimental_sync` instead. That one copies the skill, so run it again
+after you update the library.
+
+**Use it.** Ask for what you want, and the agent loads the skill when the task
+calls for it:
+
+- "Add push-to-talk transcription with react-native-nitro-voice."
+- "Which speech models can we use if we support phones with 4 GB of memory?"
+- "The voice assistant keeps answering itself. Fix it."
+
+If it doesn't pick the skill up, name it: "Use the react-native-nitro-voice skill".
+In Claude Code you can also type `/react-native-nitro-voice`.
+
+**Without the tool,** add this line to your `AGENTS.md` or `CLAUDE.md`:
+
+```md
+Before working on speech, read node_modules/react-native-nitro-voice/skills/react-native-nitro-voice/SKILL.md
+```
 
 ## Example App
 
