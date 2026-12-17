@@ -58,6 +58,37 @@ const MODELS = {
     },
     LEXICON,
   ],
+  'kokoro-multi-lang': [
+    {
+      url: `${UPSTREAM}/tts-models/kokoro-int8-multi-lang-v1_1.tar.bz2`,
+      sha256: '259c9c8bc906d6078e4e0570421885dabb68b539c2f970fcbb890a58eeaf3e9c',
+      keep: [
+        'model.int8.onnx',
+        'voices.bin',
+        'tokens.txt',
+        'lexicon-us-en.txt',
+        'lexicon-zh.txt',
+        'phone-zh.fst',
+        'date-zh.fst',
+        'number-zh.fst',
+      ],
+    },
+  ],
+}
+
+/** GitHub's release downloads fail now and then, so each gets a few tries. */
+async function fetchBody(url, tries = 4) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(url)
+      if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`)
+      return Buffer.from(await res.arrayBuffer())
+    } catch (error) {
+      if (attempt === tries) throw error
+      console.log(`${error.message}; trying again`)
+      await new Promise((resolve) => setTimeout(resolve, attempt * 10_000))
+    }
+  }
 }
 
 async function download({ url, sha256 }, dest) {

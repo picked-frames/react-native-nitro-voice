@@ -33,6 +33,17 @@ export interface TTSModelFiles {
    * Words missing from the lexicon are skipped, not spelled out.
    */
   lexicon?: string
+  /**
+   * Rules that write numbers, dates and the like out as words (`.fst` files),
+   * as a comma-separated list applied from left to right. Without them, digits
+   * are skipped like any word the lexicon doesn't have.
+   *
+   * Set this for bundles that come with such files: which ones to load depends
+   * on the language being spoken, so only a file called `rule.fst` is used on
+   * its own. For Chinese, use upstream's order:
+   * `phone-zh.fst,date-zh.fst,number-zh.fst`.
+   */
+  ruleFsts?: string
 }
 
 export interface TTSConfig {

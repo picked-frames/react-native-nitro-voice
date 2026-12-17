@@ -11,7 +11,8 @@ Move to sherpa-onnx 2.0.4, which removes espeak-ng: nothing GPL-licensed is link
 
 **Added**
 
-- `TTSModelFiles` entries can be absolute paths, so one lexicon (or vocoder) can be shared by several voices; `lexicon` also takes a comma-separated list.
+- `TTSModelFiles` entries can be absolute paths, so one lexicon (or vocoder) can be shared by several voices; `lexicon` also takes a comma-separated list. Kokoro v1.x now works by naming the lexicons for the languages it should speak.
+- `TTSModelFiles.ruleFsts` loads the rule files that come with some bundles and write numbers and dates out as words. Without them, digits in Chinese text were silently skipped; only a file called `rule.fst` was ever loaded.
 
 **Changed**
 

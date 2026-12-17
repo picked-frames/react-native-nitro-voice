@@ -136,6 +136,16 @@ describe('resolveTTSFiles', () => {
     expect(resolveTTSFiles(DIR, 'kokoro').lexicon).toBe('lexicon.txt')
   })
 
+  it('passes rule files on, and reports none missing when there are none', () => {
+    given('lexicon.txt', 'model.onnx', 'number-zh.fst', 'tokens.txt')
+    const found = resolveTTSFiles(DIR, 'vits')
+    expect(found.ruleFsts).toBeUndefined()
+    expect(describeModelDir(DIR, { ...found })).not.toContain('Could not find')
+    expect(
+      resolveTTSFiles(DIR, 'vits', { ruleFsts: 'number-zh.fst' }).ruleFsts
+    ).toBe('number-zh.fst')
+  })
+
   it("tells Matcha's acoustic model from its vocoder", () => {
     given('lexicon.txt', 'model-steps-3.onnx', 'tokens.txt', 'vocos-22khz.onnx')
     expect(resolveTTSFiles(DIR, 'matcha')).toEqual({

@@ -91,6 +91,12 @@ class HybridTTS : HybridTTSSpec() {
       // live outside the model directory.
       fun resolve(name: String) = if (name.startsWith("/")) name else "$modelDir/$name"
       fun path(override: String?, fallback: String) = resolve(override ?: fallback)
+      fun list(names: String) = names
+        .split(",")
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .joinToString(",") { resolve(it) }
+      fun ifPresent(name: String) = resolve(name).takeIf { File(it).exists() } ?: ""
 
       val tokens = path(files?.tokens, "tokens.txt")
       val lengthScale = 1.0f / (config.speed?.toFloat() ?: 1.0f)
@@ -99,13 +105,7 @@ class HybridTTS : HybridTTSSpec() {
       // frontend for every model family. An explicit one is passed through even
       // if missing, so sherpa's config validation rejects it at init instead of
       // every speak() producing silence.
-      val lexicon = files?.lexicon
-        ?.split(",")
-        ?.map { it.trim() }
-        ?.filter { it.isNotEmpty() }
-        ?.joinToString(",") { resolve(it) }
-        ?: "$modelDir/lexicon.txt".takeIf { File(it).exists() }
-        ?: ""
+      val lexicon = files?.lexicon?.let { list(it) } ?: ifPresent("lexicon.txt")
 
       val ttsModelConfig = OfflineTtsModelConfig(
         vits = if (config.type == TTSModelType.VITS) {
@@ -148,10 +148,9 @@ class HybridTTS : HybridTTSSpec() {
         debug = false
       )
 
-      val ruleFstsPath = "$modelDir/rule.fst"
       val ttsConfig = OfflineTtsConfig(
         model = ttsModelConfig,
-        ruleFsts = if (File(ruleFstsPath).exists()) ruleFstsPath else "",
+        ruleFsts = files?.ruleFsts?.let { list(it) } ?: ifPresent("rule.fst"),
         maxNumSentences = 1
       )
 

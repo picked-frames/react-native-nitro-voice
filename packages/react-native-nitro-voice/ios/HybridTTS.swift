@@ -120,6 +120,18 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
       func path(_ override: String?, _ fallback: String) -> String {
         return resolve(override ?? fallback)
       }
+      func list(_ names: String) -> String {
+        return names
+          .split(separator: ",")
+          .map { $0.trimmingCharacters(in: .whitespaces) }
+          .filter { !$0.isEmpty }
+          .map(resolve)
+          .joined(separator: ",")
+      }
+      func ifPresent(_ name: String) -> String {
+        let path = resolve(name)
+        return fm.fileExists(atPath: path) ? path : ""
+      }
 
       var ttsConfig = SherpaOnnxOfflineTtsConfig()
       ttsConfig.model.num_threads = Int32(config.numThreads ?? 2)
@@ -136,18 +148,7 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
       // frontend for every model family. An explicit one is passed through even
       // if missing, so sherpa's config validation rejects it at init instead of
       // every speak() producing silence.
-      let lexicon: String = {
-        if let explicit = files?.lexicon {
-          return explicit
-            .split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-            .map(resolve)
-            .joined(separator: ",")
-        }
-        let fallback = "\(modelDir)/lexicon.txt"
-        return fm.fileExists(atPath: fallback) ? fallback : ""
-      }()
+      let lexicon = files?.lexicon.map(list) ?? ifPresent("lexicon.txt")
       ttsLog.info("lexicon: \(lexicon.isEmpty ? "none" : lexicon)")
 
       switch config.type {
@@ -179,9 +180,9 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
         ttsConfig.model.matcha.length_scale = lengthScale
       }
 
-      let ruleFstsPath = "\(modelDir)/rule.fst"
-      if fm.fileExists(atPath: ruleFstsPath) {
-        ttsConfig.rule_fsts = Self.toCString(ruleFstsPath)
+      let ruleFsts = files?.ruleFsts.map(list) ?? ifPresent("rule.fst")
+      if !ruleFsts.isEmpty {
+        ttsConfig.rule_fsts = Self.toCString(ruleFsts)
       }
 
       self.tts = SherpaOnnxCreateOfflineTts(&ttsConfig)

@@ -189,6 +189,27 @@ describe('text to speech', () => {
     expect(wordErrorRate(transcripts.join(' '), SENTENCE)).toBeLessThan(0.3)
   })
 
+  it('speaks two languages and reads numbers out', async () => {
+    const modelDir = await installModel('kokoro-multi-lang')
+    const lexicon = 'lexicon-us-en.txt,lexicon-zh.txt'
+    /** How long `text` takes to say, in seconds. */
+    const spoken = async (text: string, ruleFsts?: string) => {
+      const tts = track(
+        await NitroTTS.create({ modelDir, type: 'kokoro', playback: false, files: { lexicon, ruleFsts } })
+      )
+      let bytes = 0
+      await tts.speakUntilDone(text, { onAudioChunk: (samples) => (bytes += samples.byteLength) })
+      return bytes / 4 / tts.sampleRate
+    }
+
+    expect(await spoken('你好 and welcome to the farm.')).toBeGreaterThan(1.5)
+
+    // "I have 123 books, the price is 45 yuan." Without the rules, the digits are skipped.
+    const text = '我有123本书，价格是45元。'
+    const rules = 'phone-zh.fst,date-zh.fst,number-zh.fst'
+    expect(await spoken(text, rules)).toBeGreaterThan((await spoken(text)) * 1.3)
+  })
+
   it('plays to the end before reporting that it is done', async () => {
     const tts = track(await NitroTTS.create({ modelDir: await installModel('kitten-nano-en'), type: 'kitten' }))
     let seconds = 0

@@ -46,10 +46,11 @@ namespace margelo::nitro::nitrovoice {
     std::optional<std::string> acousticModel     SWIFT_PRIVATE;
     std::optional<std::string> vocoder     SWIFT_PRIVATE;
     std::optional<std::string> lexicon     SWIFT_PRIVATE;
+    std::optional<std::string> ruleFsts     SWIFT_PRIVATE;
 
   public:
     TTSModelFiles() = default;
-    explicit TTSModelFiles(std::optional<std::string> model, std::optional<std::string> tokens, std::optional<std::string> voices, std::optional<std::string> acousticModel, std::optional<std::string> vocoder, std::optional<std::string> lexicon): model(model), tokens(tokens), voices(voices), acousticModel(acousticModel), vocoder(vocoder), lexicon(lexicon) {}
+    explicit TTSModelFiles(std::optional<std::string> model, std::optional<std::string> tokens, std::optional<std::string> voices, std::optional<std::string> acousticModel, std::optional<std::string> vocoder, std::optional<std::string> lexicon, std::optional<std::string> ruleFsts): model(model), tokens(tokens), voices(voices), acousticModel(acousticModel), vocoder(vocoder), lexicon(lexicon), ruleFsts(ruleFsts) {}
 
   public:
     friend bool operator==(const TTSModelFiles& lhs, const TTSModelFiles& rhs) = default;
@@ -70,7 +71,8 @@ namespace margelo::nitro {
         JSIConverter<std::optional<std::string>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "voices"))),
         JSIConverter<std::optional<std::string>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "acousticModel"))),
         JSIConverter<std::optional<std::string>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "vocoder"))),
-        JSIConverter<std::optional<std::string>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "lexicon")))
+        JSIConverter<std::optional<std::string>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "lexicon"))),
+        JSIConverter<std::optional<std::string>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "ruleFsts")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::nitrovoice::TTSModelFiles& arg) {
@@ -81,6 +83,7 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "acousticModel"), JSIConverter<std::optional<std::string>>::toJSI(runtime, arg.acousticModel));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "vocoder"), JSIConverter<std::optional<std::string>>::toJSI(runtime, arg.vocoder));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "lexicon"), JSIConverter<std::optional<std::string>>::toJSI(runtime, arg.lexicon));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "ruleFsts"), JSIConverter<std::optional<std::string>>::toJSI(runtime, arg.ruleFsts));
       return obj;
     }
     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
@@ -97,6 +100,7 @@ namespace margelo::nitro {
       if (!JSIConverter<std::optional<std::string>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "acousticModel")))) return false;
       if (!JSIConverter<std::optional<std::string>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "vocoder")))) return false;
       if (!JSIConverter<std::optional<std::string>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "lexicon")))) return false;
+      if (!JSIConverter<std::optional<std::string>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "ruleFsts")))) return false;
       return true;
     }
   };

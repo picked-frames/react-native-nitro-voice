@@ -18,7 +18,7 @@ public extension TTSModelFiles {
   /**
    * Create a new instance of `TTSModelFiles`.
    */
-  init(model: String?, tokens: String?, voices: String?, acousticModel: String?, vocoder: String?, lexicon: String?) {
+  init(model: String?, tokens: String?, voices: String?, acousticModel: String?, vocoder: String?, lexicon: String?, ruleFsts: String?) {
     self.init({ () -> bridge.std__optional_std__string_ in
       if let __unwrappedValue = model {
         return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
@@ -51,6 +51,12 @@ public extension TTSModelFiles {
       }
     }(), { () -> bridge.std__optional_std__string_ in
       if let __unwrappedValue = lexicon {
+        return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_std__string_ in
+      if let __unwrappedValue = ruleFsts {
         return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
       } else {
         return .init()
@@ -123,6 +129,18 @@ public extension TTSModelFiles {
     return { () -> String? in
       if bridge.has_value_std__optional_std__string_(self.__lexicon) {
         let __unwrapped = bridge.get_std__optional_std__string_(self.__lexicon)
+        return String(__unwrapped)
+      } else {
+        return nil
+      }
+    }()
+  }
+  
+  @inline(__always)
+  var ruleFsts: String? {
+    return { () -> String? in
+      if bridge.has_value_std__optional_std__string_(self.__ruleFsts) {
+        let __unwrapped = bridge.get_std__optional_std__string_(self.__ruleFsts)
         return String(__unwrapped)
       } else {
         return nil
