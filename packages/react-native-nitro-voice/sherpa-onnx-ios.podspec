@@ -38,7 +38,7 @@ Pod::Spec.new do |s|
       fi
       echo "Downloading $dest $version..."
       tmp="$(mktemp -d)"
-      curl -fsSL -o "$tmp/archive.zip" "$url"
+      curl -fsSL --retry 3 -o "$tmp/archive.zip" "$url"
       echo "$sha256  $tmp/archive.zip" | shasum -a 256 -c -
       unzip -q "$tmp/archive.zip" -d "$tmp"
       rm -rf "$dest"

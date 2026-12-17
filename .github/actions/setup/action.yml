@@ -1,6 +1,13 @@
 name: Set up
 description: Node, npm and the repo's dependencies
 
+inputs:
+  scripts:
+    description: >-
+      Run the dependencies' install scripts. Only the example app needs them:
+      llama.rn downloads its native libraries that way.
+    default: "false"
+
 runs:
   using: composite
   steps:
@@ -16,4 +23,17 @@ runs:
 
     - name: Install dependencies
       shell: bash
-      run: npm ci
+      env:
+        SCRIPTS: ${{ inputs.scripts }}
+      run: |
+        if [ "$SCRIPTS" != true ]; then
+          npm ci --ignore-scripts
+          exit
+        fi
+        # llama.rn's download has no retry, and GitHub's releases fail now and then.
+        for wait in 20 60 0; do
+          npm ci && exit
+          echo "::warning::npm ci failed"
+          sleep "$wait"
+        done
+        exit 1

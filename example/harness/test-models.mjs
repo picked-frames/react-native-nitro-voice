@@ -93,9 +93,7 @@ async function fetchBody(url, tries = 4) {
 
 async function download({ url, sha256 }, dest) {
   console.log(`Downloading ${url}`)
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`)
-  const body = Buffer.from(await res.arrayBuffer())
+  const body = await fetchBody(url)
   const actual = createHash('sha256').update(body).digest('hex')
   if (actual !== sha256) throw new Error(`Checksum mismatch for ${url}: expected ${sha256}, got ${actual}`)
   fs.writeFileSync(dest, body)

@@ -60,6 +60,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
+        with:
+          scripts: "true"
 
       - name: Generate the native project
         working-directory: example
@@ -102,6 +104,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
+        with:
+          scripts: "true"
 
       - uses: actions/setup-java@v6
         with:
