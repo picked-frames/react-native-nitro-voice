@@ -68,7 +68,8 @@ utterances. The clips and their licence are in [`assets/audio`](assets/audio/REA
 `npm test` in the repo root runs the library's unit tests. The tests in
 `__tests__/*.harness.ts` run inside this app, on a simulator or emulator, with
 [React Native Harness](https://www.react-native-harness.dev): real models
-transcribe the bundled recordings, and a generated sentence is transcribed back.
+transcribe the bundled recordings, a generated sentence is transcribed back, and
+Kokoro v1.1 speaks English and Chinese.
 They need a dev client installed, but no bucket and no running Metro:
 
 ```bash
@@ -76,7 +77,7 @@ npm run test:ios       # the running iPhone simulator, or the newest one install
 npm run test:android   # the running emulator; start one first
 ```
 
-The first run downloads about 260 MB of models from sherpa-onnx's releases into
+The first run downloads about 410 MB of models from sherpa-onnx's releases into
 `.test-models/`. CI runs the same tests on every pull request. It also installs
 the packed library into a new Expo app and builds that, which you can do with
 `scripts/check-package.sh ios` (or `android`) from the repo root.

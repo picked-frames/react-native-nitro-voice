@@ -65,7 +65,7 @@ export function AboutScreen() {
           title="sherpa-onnx model zoo"
           variant="ghost"
           style={{ alignItems: 'flex-start', paddingHorizontal: 0 }}
-          onPress={() => Linking.openURL('https://k2-fsa.github.io/sherpa-onnx/')}
+          onPress={() => Linking.openURL('https://k2-fsa.github.io/sherpa/onnx/pretrained_models/index.html')}
         />
       </Card>
 
