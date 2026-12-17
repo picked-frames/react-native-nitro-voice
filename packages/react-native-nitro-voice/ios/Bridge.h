@@ -7,4 +7,4 @@
 
 #pragma once
 
-#include "sherpa-onnx/c-api/c-api.h"
+#include <SherpaOnnxC/sherpa-onnx/c-api/c-api.h>

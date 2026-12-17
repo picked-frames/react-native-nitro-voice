@@ -9,24 +9,24 @@
 /* Begin PBXBuildFile section */
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */; };
-		795F44C17EA5EC21D3949492 /* libPods-NitroVoiceExample.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 3C72D333B44D9269DB5EE43E /* libPods-NitroVoiceExample.a */; };
+		3EC6CC875643A35A1A447F61 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 4DAD2C197370C38A29DF5EA4 /* PrivacyInfo.xcprivacy */; };
+		83EDD0F127CD74544F37A4CA /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2846656F6A53853A3D0E91D3 /* ExpoModulesProvider.swift */; };
+		BA9D3B2899EB1D2A9C1D9B44 /* libPods-NitroVoiceExample.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 1D386F438C30FC7BE8C98929 /* libPods-NitroVoiceExample.a */; };
 		BB2F792D24A3F905000567C9 /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB2F792C24A3F905000567C9 /* Expo.plist */; };
-		BBC9ED261B521A884F05B839 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = E512D2813F04826AACD3A976 /* ExpoModulesProvider.swift */; };
 		F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748412D0307B40044C1D9 /* AppDelegate.swift */; };
-		FFEB1E08C5ABD2CB480A33D8 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 1976D913C5DFF1C30BC30D3B /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		13B07F961A680F5B00A75B9A /* NitroVoiceExample.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NitroVoiceExample.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = NitroVoiceExample/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = NitroVoiceExample/Info.plist; sourceTree = "<group>"; };
-		1976D913C5DFF1C30BC30D3B /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = NitroVoiceExample/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		3C72D333B44D9269DB5EE43E /* libPods-NitroVoiceExample.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-NitroVoiceExample.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		1D386F438C30FC7BE8C98929 /* libPods-NitroVoiceExample.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-NitroVoiceExample.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		2846656F6A53853A3D0E91D3 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-NitroVoiceExample/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
+		4DAD2C197370C38A29DF5EA4 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = NitroVoiceExample/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		5AB90524CB235CA5F4DEB13B /* Pods-NitroVoiceExample.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NitroVoiceExample.release.xcconfig"; path = "Target Support Files/Pods-NitroVoiceExample/Pods-NitroVoiceExample.release.xcconfig"; sourceTree = "<group>"; };
+		976BAC02D1030B892A0529B9 /* Pods-NitroVoiceExample.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NitroVoiceExample.debug.xcconfig"; path = "Target Support Files/Pods-NitroVoiceExample/Pods-NitroVoiceExample.debug.xcconfig"; sourceTree = "<group>"; };
 		AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = SplashScreen.storyboard; path = NitroVoiceExample/SplashScreen.storyboard; sourceTree = "<group>"; };
-		BB2DADD92FC9A1E4D16AC5B3 /* Pods-NitroVoiceExample.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NitroVoiceExample.release.xcconfig"; path = "Target Support Files/Pods-NitroVoiceExample/Pods-NitroVoiceExample.release.xcconfig"; sourceTree = "<group>"; };
 		BB2F792C24A3F905000567C9 /* Expo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Expo.plist; sourceTree = "<group>"; };
-		CD5532FE15446E49E691E086 /* Pods-NitroVoiceExample.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NitroVoiceExample.debug.xcconfig"; path = "Target Support Files/Pods-NitroVoiceExample/Pods-NitroVoiceExample.debug.xcconfig"; sourceTree = "<group>"; };
-		E512D2813F04826AACD3A976 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-NitroVoiceExample/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		F11748412D0307B40044C1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = NitroVoiceExample/AppDelegate.swift; sourceTree = "<group>"; };
 		F11748442D0722820044C1D9 /* NitroVoiceExample-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "NitroVoiceExample-Bridging-Header.h"; path = "NitroVoiceExample/NitroVoiceExample-Bridging-Header.h"; sourceTree = "<group>"; };
@@ -37,13 +37,23 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				795F44C17EA5EC21D3949492 /* libPods-NitroVoiceExample.a in Frameworks */,
+				BA9D3B2899EB1D2A9C1D9B44 /* libPods-NitroVoiceExample.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		03535BEFEFBE25D2F2172336 /* Pods */ = {
+			isa = PBXGroup;
+			children = (
+				976BAC02D1030B892A0529B9 /* Pods-NitroVoiceExample.debug.xcconfig */,
+				5AB90524CB235CA5F4DEB13B /* Pods-NitroVoiceExample.release.xcconfig */,
+			);
+			name = Pods;
+			path = Pods;
+			sourceTree = "<group>";
+		};
 		13B07FAE1A68108700A75B9A /* NitroVoiceExample */ = {
 			isa = PBXGroup;
 			children = (
@@ -53,36 +63,34 @@
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */,
-				1976D913C5DFF1C30BC30D3B /* PrivacyInfo.xcprivacy */,
+				4DAD2C197370C38A29DF5EA4 /* PrivacyInfo.xcprivacy */,
 			);
 			name = NitroVoiceExample;
-			sourceTree = "<group>";
-		};
-		162FE921DFCE4CDA4AFCA62C /* ExpoModulesProviders */ = {
-			isa = PBXGroup;
-			children = (
-				FF961FC7D87CFB7EBB633E5D /* NitroVoiceExample */,
-			);
-			name = ExpoModulesProviders;
 			sourceTree = "<group>";
 		};
 		2D16E6871FA4F8E400B85C8A /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
 				ED297162215061F000B7C4FE /* JavaScriptCore.framework */,
-				3C72D333B44D9269DB5EE43E /* libPods-NitroVoiceExample.a */,
+				1D386F438C30FC7BE8C98929 /* libPods-NitroVoiceExample.a */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
-		4A3EB534F0BDD77F0AAC2193 /* Pods */ = {
+		42D1080F963AE31E59F09E68 /* NitroVoiceExample */ = {
 			isa = PBXGroup;
 			children = (
-				CD5532FE15446E49E691E086 /* Pods-NitroVoiceExample.debug.xcconfig */,
-				BB2DADD92FC9A1E4D16AC5B3 /* Pods-NitroVoiceExample.release.xcconfig */,
+				2846656F6A53853A3D0E91D3 /* ExpoModulesProvider.swift */,
 			);
-			name = Pods;
-			path = Pods;
+			name = NitroVoiceExample;
+			sourceTree = "<group>";
+		};
+		535D67F93135347860DBD8AC /* ExpoModulesProviders */ = {
+			isa = PBXGroup;
+			children = (
+				42D1080F963AE31E59F09E68 /* NitroVoiceExample */,
+			);
+			name = ExpoModulesProviders;
 			sourceTree = "<group>";
 		};
 		832341AE1AAA6A7D00B99B32 /* Libraries */ = {
@@ -99,8 +107,8 @@
 				832341AE1AAA6A7D00B99B32 /* Libraries */,
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
-				4A3EB534F0BDD77F0AAC2193 /* Pods */,
-				162FE921DFCE4CDA4AFCA62C /* ExpoModulesProviders */,
+				03535BEFEFBE25D2F2172336 /* Pods */,
+				535D67F93135347860DBD8AC /* ExpoModulesProviders */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -124,14 +132,6 @@
 			path = NitroVoiceExample/Supporting;
 			sourceTree = "<group>";
 		};
-		FF961FC7D87CFB7EBB633E5D /* NitroVoiceExample */ = {
-			isa = PBXGroup;
-			children = (
-				E512D2813F04826AACD3A976 /* ExpoModulesProvider.swift */,
-			);
-			name = NitroVoiceExample;
-			sourceTree = "<group>";
-		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -140,14 +140,14 @@
 			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "NitroVoiceExample" */;
 			buildPhases = (
 				08A4A3CD28434E44B6B9DE2E /* [CP] Check Pods Manifest.lock */,
-				BD082289C27FE3C13E81B7E8 /* [Expo] Configure project */,
+				CCAB104B4AD57D2DC5469480 /* [Expo] Configure project */,
 				13B07F871A680F5B00A75B9A /* Sources */,
 				13B07F8C1A680F5B00A75B9A /* Frameworks */,
 				13B07F8E1A680F5B00A75B9A /* Resources */,
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
 				800E24972A6A228C8D4807E9 /* [CP] Copy Pods Resources */,
-				761383A22F604E88A70CEF30 /* [Expo Dev Launcher] Strip Local Network Keys for Release */,
-				1DB5FDEA99ECE63AC32D82C5 /* [CP] Embed Pods Frameworks */,
+				11A0814539C84B10BE2E04D7 /* [Expo Dev Launcher] Strip Local Network Keys for Release */,
+				C54D3EADD61C21D172BEEBCF /* [CP] Embed Pods Frameworks */,
 			);
 			buildRules = (
 			);
@@ -197,7 +197,7 @@
 				BB2F792D24A3F905000567C9 /* Expo.plist in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */,
-				FFEB1E08C5ABD2CB480A33D8 /* PrivacyInfo.xcprivacy in Resources */,
+				3EC6CC875643A35A1A447F61 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -243,31 +243,7 @@
 			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
 			showEnvVarsInLog = 0;
 		};
-		1DB5FDEA99ECE63AC32D82C5 /* [CP] Embed Pods Frameworks */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-NitroVoiceExample/Pods-NitroVoiceExample-frameworks.sh",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoModulesJSI/ExpoModulesJSI.framework/ExpoModulesJSI",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/React-Core-prebuilt/React.framework/React",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ReactNativeDependencies/ReactNativeDependencies.framework/ReactNativeDependencies",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/hermes-engine/Pre-built/hermesvm.framework/hermesvm",
-			);
-			name = "[CP] Embed Pods Frameworks";
-			outputPaths = (
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoModulesJSI.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/React.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ReactNativeDependencies.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/hermesvm.framework",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-NitroVoiceExample/Pods-NitroVoiceExample-frameworks.sh\"\n";
-			showEnvVarsInLog = 0;
-		};
-		761383A22F604E88A70CEF30 /* [Expo Dev Launcher] Strip Local Network Keys for Release */ = {
+		11A0814539C84B10BE2E04D7 /* [Expo Dev Launcher] Strip Local Network Keys for Release */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -291,6 +267,7 @@
 				"${PODS_CONFIGURATION_BUILD_DIR}/EXConstants/EXConstants.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/EXConstants/ExpoConstants_privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/ExpoFileSystem/ExpoFileSystem_privacy.bundle",
+				"${PODS_CONFIGURATION_BUILD_DIR}/ExpoSystemUI/ExpoSystemUI_privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/React-Core/React-Core_privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/React-cxxreact/React-cxxreact_privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/React-timing/React-timing_privacy.bundle",
@@ -303,6 +280,7 @@
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/EXConstants.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ExpoConstants_privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ExpoFileSystem_privacy.bundle",
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ExpoSystemUI_privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/React-Core_privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/React-cxxreact_privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/React-timing_privacy.bundle",
@@ -315,7 +293,41 @@
 			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-NitroVoiceExample/Pods-NitroVoiceExample-resources.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
-		BD082289C27FE3C13E81B7E8 /* [Expo] Configure project */ = {
+		C54D3EADD61C21D172BEEBCF /* [CP] Embed Pods Frameworks */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-NitroVoiceExample/Pods-NitroVoiceExample-frameworks.sh",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoFileSystem/ExpoFileSystem.framework/ExpoFileSystem",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoFont/ExpoFont.framework/ExpoFont",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoModulesCore/ExpoModulesCore.framework/ExpoModulesCore",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoModulesJSI/ExpoModulesJSI.framework/ExpoModulesJSI",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoModulesWorklets/ExpoModulesWorklets.framework/ExpoModulesWorklets",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/React-Core-prebuilt/React.framework/React",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ReactNativeDependencies/ReactNativeDependencies.framework/ReactNativeDependencies",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/hermes-engine/Pre-built/hermesvm.framework/hermesvm",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/llama-rn/rnllama.framework/rnllama",
+			);
+			name = "[CP] Embed Pods Frameworks";
+			outputPaths = (
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoFileSystem.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoFont.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoModulesCore.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoModulesJSI.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoModulesWorklets.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/React.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ReactNativeDependencies.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/hermesvm.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/rnllama.framework",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-NitroVoiceExample/Pods-NitroVoiceExample-frameworks.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+		CCAB104B4AD57D2DC5469480 /* [Expo] Configure project */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -347,7 +359,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */,
-				BBC9ED261B521A884F05B839 /* ExpoModulesProvider.swift in Sources */,
+				83EDD0F127CD74544F37A4CA /* ExpoModulesProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -356,9 +368,11 @@
 /* Begin XCBuildConfiguration section */
 		13B07F941A680F5B00A75B9A /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = CD5532FE15446E49E691E086 /* Pods-NitroVoiceExample.debug.xcconfig */;
+			baseConfigurationReference = 976BAC02D1030B892A0529B9 /* Pods-NitroVoiceExample.debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_CXX_LIBRARY = "libc++";
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = NitroVoiceExample/NitroVoiceExample.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
@@ -375,6 +389,10 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.4;
 				MARKETING_VERSION = 1.0;
+				OTHER_CPLUSPLUSFLAGS = (
+					"$(inherited)",
+					"-std=gnu++20",
+				);
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -393,9 +411,11 @@
 		};
 		13B07F951A680F5B00A75B9A /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = BB2DADD92FC9A1E4D16AC5B3 /* Pods-NitroVoiceExample.release.xcconfig */;
+			baseConfigurationReference = 5AB90524CB235CA5F4DEB13B /* Pods-NitroVoiceExample.release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_CXX_LIBRARY = "libc++";
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = NitroVoiceExample/NitroVoiceExample.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
@@ -407,6 +427,10 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.4;
 				MARKETING_VERSION = 1.0;
+				OTHER_CPLUSPLUSFLAGS = (
+					"$(inherited)",
+					"-std=gnu++20",
+				);
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -483,10 +507,11 @@
 				);
 				OTHER_CPLUSPLUSFLAGS = (
 					"$(inherited)",
+					"-std=gnu++20",
 					"-DRCT_REMOVE_LEGACY_ARCH=1",
 				);
 				PODFILE_DIR = "$(SRCROOT)";
-				REACT_NATIVE_PATH = "${PODS_ROOT}/../../node_modules/react-native";
+				REACT_NATIVE_PATH = "${PODS_ROOT}/../../../node_modules/react-native";
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DEBUG";
 				SWIFT_ENABLE_EXPLICIT_MODULES = NO;
@@ -547,10 +572,11 @@
 				);
 				OTHER_CPLUSPLUSFLAGS = (
 					"$(inherited)",
+					"-std=gnu++20",
 					"-DRCT_REMOVE_LEGACY_ARCH=1",
 				);
 				PODFILE_DIR = "$(SRCROOT)";
-				REACT_NATIVE_PATH = "${PODS_ROOT}/../../node_modules/react-native";
+				REACT_NATIVE_PATH = "${PODS_ROOT}/../../../node_modules/react-native";
 				SDKROOT = iphoneos;
 				SWIFT_ENABLE_EXPLICIT_MODULES = NO;
 				USE_HERMES = true;

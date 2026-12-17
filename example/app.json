@@ -4,6 +4,7 @@
     "slug": "nitro-voice-example",
     "version": "1.0.0",
     "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
     "scheme": "nitrovoiceexample",
     "newArchEnabled": true,
     "ios": {
@@ -22,9 +23,11 @@
       [
         "expo-build-properties",
         {
-          "android": { "minSdkVersion": 29 }
+          "android": { "minSdkVersion": 29 },
+          "ios": { "enableSceneSupport": true }
         }
-      ]
+      ],
+      "llama.rn"
     ]
   }
 }

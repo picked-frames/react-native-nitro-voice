@@ -1,0 +1,173 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+  # release.yml runs all of this on main before it publishes anything.
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, types and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+
+      # Also emits lib/, which the example's typecheck resolves the library
+      # through (package.json "types").
+      - name: Typecheck and build the library
+        run: npm run typescript --prefix packages/react-native-nitro-voice
+
+      - name: Lint the library (ESLint + Prettier)
+        run: npm run lint-ci --prefix packages/react-native-nitro-voice
+
+      - name: Unit tests
+        run: npm test --prefix packages/react-native-nitro-voice
+
+      - name: Check the example's formatting
+        run: npm run format:check --prefix example
+
+      - name: Typecheck the example
+        run: npm run typecheck --prefix example
+
+      # The generated bindings are committed, so a changed spec needs them
+      # regenerated. status, not diff, so that new files count too.
+      - name: Check that the Nitro bindings are up to date
+        run: |
+          npm run specs
+          changes="$(git status --porcelain -- packages/react-native-nitro-voice/nitrogen)"
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            echo "::error::The Nitro bindings don't match src/specs. Run 'npm run specs' and commit the result."
+            exit 1
+          fi
+
+  # Builds the example app and runs example/__tests__/*.harness.ts inside it:
+  # real models, real recordings, real native code.
+  ios:
+    name: Example app on iOS
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          scripts: "true"
+
+      - name: Generate the native project
+        working-directory: example
+        run: npx expo prebuild --clean --no-install --platform ios
+
+      - name: Install pods
+        working-directory: example/ios
+        run: pod install
+
+      - name: Build the app
+        working-directory: example/ios
+        run: >-
+          xcodebuild build -quiet
+          -workspace NitroVoiceExample.xcworkspace -scheme NitroVoiceExample
+          -configuration Debug -sdk iphonesimulator
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO
+
+      - uses: actions/cache@v6
+        with:
+          path: example/.test-models
+          key: test-models-${{ hashFiles('example/harness/test-models.mjs') }}
+          enableCrossOsArchive: true
+
+      # Keep this version the same as react-native-harness in example/package.json.
+      - name: Run the on-device tests
+        uses: callstackincubator/react-native-harness@v1.7.0
+        with:
+          runner: ios
+          projectRoot: example
+          packageManager: npm
+          app: ios/build/Build/Products/Debug-iphonesimulator/NitroVoiceExample.app
+          harnessArgs: --config jest.harness.config.mjs
+          uploadVisualTestArtifacts: "false"
+
+  android:
+    name: Example app on Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          scripts: "true"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Generate the native project
+        working-directory: example
+        run: npx expo prebuild --clean --no-install --platform android
+
+      - name: Build the app
+        working-directory: example/android
+        run: ./gradlew app:assembleDebug -PreactNativeArchitectures=x86_64 --console=plain
+
+      - uses: actions/cache@v6
+        with:
+          path: example/.test-models
+          key: test-models-${{ hashFiles('example/harness/test-models.mjs') }}
+          enableCrossOsArchive: true
+
+      - name: Run the on-device tests
+        uses: callstackincubator/react-native-harness@v1.7.0
+        with:
+          runner: android
+          projectRoot: example
+          packageManager: npm
+          app: android/app/build/outputs/apk/debug/app-debug.apk
+          harnessArgs: --config jest.harness.config.mjs
+          cacheAvd: "false"
+          uploadVisualTestArtifacts: "false"
+
+  package:
+    name: Package in a new ${{ matrix.name }} app
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: ios, name: iOS, os: macos-26 }
+          - { platform: android, name: Android, os: ubuntu-latest }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+
+      - uses: actions/setup-java@v6
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - run: ./scripts/check-package.sh ${{ matrix.platform }}
+
+  # The one check to require on main, so that jobs can be added or renamed
+  # without touching the branch rules.
+  passed:
+    name: CI passed
+    if: always()
+    needs: [check, ios, android, package]
+    runs-on: ubuntu-latest
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1

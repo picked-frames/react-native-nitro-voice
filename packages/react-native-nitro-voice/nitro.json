@@ -14,16 +14,54 @@
   },
   "autolinking": {
     "STT": {
-      "ios": { "language": "swift", "implementationClassName": "HybridSTT" },
-      "android": { "language": "kotlin", "implementationClassName": "HybridSTT" }
+      "ios": {
+        "language": "swift",
+        "implementationClassName": "HybridSTT"
+      },
+      "android": {
+        "language": "kotlin",
+        "implementationClassName": "HybridSTT"
+      }
     },
     "TTS": {
-      "ios": { "language": "swift", "implementationClassName": "HybridTTS" },
-      "android": { "language": "kotlin", "implementationClassName": "HybridTTS" }
+      "ios": {
+        "language": "swift",
+        "implementationClassName": "HybridTTS"
+      },
+      "android": {
+        "language": "kotlin",
+        "implementationClassName": "HybridTTS"
+      }
     },
     "VAD": {
-      "ios": { "language": "swift", "implementationClassName": "HybridVAD" },
-      "android": { "language": "kotlin", "implementationClassName": "HybridVAD" }
+      "ios": {
+        "language": "swift",
+        "implementationClassName": "HybridVAD"
+      },
+      "android": {
+        "language": "kotlin",
+        "implementationClassName": "HybridVAD"
+      }
+    },
+    "Audio": {
+      "ios": {
+        "language": "swift",
+        "implementationClassName": "HybridAudio"
+      },
+      "android": {
+        "language": "kotlin",
+        "implementationClassName": "HybridAudio"
+      }
+    },
+    "Files": {
+      "ios": {
+        "language": "swift",
+        "implementationClassName": "HybridFiles"
+      },
+      "android": {
+        "language": "kotlin",
+        "implementationClassName": "HybridFiles"
+      }
     }
   },
   "ignorePaths": [

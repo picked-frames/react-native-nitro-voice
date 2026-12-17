@@ -7,25 +7,48 @@
     "start": "expo start --dev-client",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "prebuild": "expo prebuild --clean"
+    "prebuild": "expo prebuild --clean",
+    "test:ios": "react-native-harness --config jest.harness.config.mjs --harnessRunner ios",
+    "test:android": "react-native-harness --config jest.harness.config.mjs --harnessRunner android",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write \"**/*.{js,mjs,ts,tsx}\"",
+    "format:check": "prettier --check \"**/*.{js,mjs,ts,tsx}\""
   },
   "dependencies": {
-    "expo": "~57.0.7",
-    "expo-build-properties": "~57.0.6",
-    "expo-dev-client": "~57.0.7",
+    "@react-native-community/slider": "5.2.0",
+    "@react-native-segmented-control/segmented-control": "2.5.7",
+    "@react-navigation/native": "^7.5.3",
+    "@react-navigation/native-stack": "^7.21.2",
+    "expo": "~57.0.34",
+    "expo-build-properties": "~57.0.24",
+    "expo-dev-client": "~57.0.22",
+    "expo-system-ui": "~57.0.1",
+    "llama.rn": "0.13.0",
     "react": "19.2.3",
-    "react-native": "0.86.0",
+    "react-native": "0.86.3",
     "react-native-fs": "^2.20.0",
-    "react-native-nitro-fetch": "^1.1.2",
-    "react-native-nitro-modules": "0.36.1",
+    "react-native-nitro-modules": "0.37.2",
     "react-native-nitro-voice": "../packages/react-native-nitro-voice",
     "react-native-safe-area-context": "~5.7.0",
+    "react-native-screens": "~4.26.0",
     "react-native-zip-archive": "^8.0.1"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
+    "@react-native-harness/platform-android": "1.7.0",
+    "@react-native-harness/platform-apple": "1.7.0",
+    "@react-native-harness/plugins": "1.7.0",
     "@types/react": "~19.2.2",
     "babel-preset-expo": "~57.0.4",
+    "prettier": "^3.10.2",
+    "react-native-harness": "1.7.0",
     "typescript": "~6.0.3"
+  },
+  "prettier": {
+    "printWidth": 120,
+    "quoteProps": "consistent",
+    "singleQuote": true,
+    "trailingComma": "es5",
+    "semi": false
   }
 }
