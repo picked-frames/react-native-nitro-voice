@@ -155,13 +155,8 @@ class HybridTTS : HybridTTSSpec() {
         maxNumSentences = 1
       )
 
-      // Since 2.0 the constructor throws (require) when sherpa rejects the config.
-      val engine = try {
+      val engine = createOrExplain("Failed to create the TTS engine from the model files in $modelDir.") {
         OfflineTts(null, ttsConfig)
-      } catch (e: IllegalArgumentException) {
-        throw IllegalStateException(
-          "Failed to create the TTS engine from the model files in $modelDir.", e
-        )
       }
       if (engine.sampleRate() <= 0) {
         throw IllegalStateException(

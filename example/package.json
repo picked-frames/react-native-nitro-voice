@@ -8,9 +8,11 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "prebuild": "expo prebuild --clean",
+    "test:ios": "react-native-harness --config jest.harness.config.mjs --harnessRunner ios",
+    "test:android": "react-native-harness --config jest.harness.config.mjs --harnessRunner android",
     "typecheck": "tsc --noEmit",
-    "format": "prettier --write \"**/*.{js,ts,tsx}\"",
-    "format:check": "prettier --check \"**/*.{js,ts,tsx}\""
+    "format": "prettier --write \"**/*.{js,mjs,ts,tsx}\"",
+    "format:check": "prettier --check \"**/*.{js,mjs,ts,tsx}\""
   },
   "dependencies": {
     "@react-native-community/slider": "5.2.0",
@@ -33,9 +35,13 @@
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
+    "@react-native-harness/platform-android": "1.7.0",
+    "@react-native-harness/platform-apple": "1.7.0",
+    "@react-native-harness/plugins": "1.7.0",
     "@types/react": "~19.2.2",
     "babel-preset-expo": "~57.0.4",
     "prettier": "^3.10.2",
+    "react-native-harness": "1.7.0",
     "typescript": "~6.0.3"
   },
   "prettier": {

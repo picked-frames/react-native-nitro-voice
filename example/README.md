@@ -62,3 +62,21 @@ expected transcript is shown under the clip; "Both, with a pause" produces two
 utterances. The clips and their licence are in [`assets/audio`](assets/audio/README.md).
 
 > Live-mic STT needs a real device (or a simulator with host-mic access). The Android emulator's virtual microphone often returns silence unless "Virtual microphone uses host audio input" is enabled and the emulator has macOS mic permission.
+
+## Tests
+
+`npm test` in the repo root runs the library's unit tests. The tests in
+`__tests__/*.harness.ts` run inside this app, on a simulator or emulator, with
+[React Native Harness](https://www.react-native-harness.dev): real models
+transcribe the bundled recordings, and a generated sentence is transcribed back.
+They need a dev client installed, but no bucket and no running Metro:
+
+```bash
+npm run test:ios       # the running iPhone simulator, or the newest one installed
+npm run test:android   # the running emulator; start one first
+```
+
+The first run downloads about 260 MB of models from sherpa-onnx's releases into
+`.test-models/`. CI runs the same tests on every pull request. It also installs
+the packed library into a new Expo app and builds that, which you can do with
+`scripts/check-package.sh ios` (or `android`) from the repo root.

@@ -9,6 +9,7 @@
     "specs": "npm run specs --prefix packages/react-native-nitro-voice",
     "example": "npm run --prefix example",
     "lint": "npm run lint-ci --prefix packages/react-native-nitro-voice && npm run format:check --prefix example",
+    "test": "npm test --prefix packages/react-native-nitro-voice",
     "typecheck": "npm run typescript --prefix packages/react-native-nitro-voice && npm run typecheck --prefix example",
     "changeset": "changeset",
     "version-packages": "changeset version",

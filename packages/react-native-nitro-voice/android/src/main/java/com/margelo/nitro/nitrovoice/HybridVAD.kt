@@ -72,7 +72,10 @@ class HybridVAD : HybridVADSpec() {
         debug = false
       )
 
-      vad = Vad(null, vadConfig)
+      val type = if (model == VADModel.TEN) "ten" else "silero"
+      vad = createOrExplain(
+        "Failed to create VAD. Check the model file at: ${config.modelPath} — and that it matches model type '$type'."
+      ) { Vad(null, vadConfig) }
       configuredWindowSize = window
     }
   }

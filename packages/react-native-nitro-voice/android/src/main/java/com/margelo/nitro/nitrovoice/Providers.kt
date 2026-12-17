@@ -21,3 +21,13 @@ internal fun Double?.toThreadCount(default: Int): Int {
   val n = this?.toInt() ?: default
   return n.coerceIn(1, 8)
 }
+
+/**
+ * Runs a sherpa-onnx constructor. Since 2.0 these throw (require) when the config
+ * is rejected, in words that don't say which files were at fault; [message] does.
+ */
+internal inline fun <T> createOrExplain(message: String, create: () -> T): T = try {
+  create()
+} catch (e: IllegalArgumentException) {
+  throw IllegalStateException(message, e)
+}

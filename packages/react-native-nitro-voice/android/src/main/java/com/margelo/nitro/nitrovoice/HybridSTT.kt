@@ -170,7 +170,10 @@ class HybridSTT : HybridSTTSpec() {
         )
       )
 
-      val recognizer = OnlineRecognizer(null, recognizerConfig)
+      val recognizer =
+        createOrExplain("Failed to create the streaming recognizer from the model files in $modelDir.") {
+          OnlineRecognizer(null, recognizerConfig)
+        }
 
       runOnProcessingThread {
         onlineRecognizer = recognizer
@@ -241,7 +244,9 @@ class HybridSTT : HybridSTTSpec() {
         provider = vad.provider.toSherpaProvider(),
         debug = false
       )
-      val vadInstance = Vad(null, vadConfig)
+      val vadInstance = createOrExplain("Failed to create the VAD from ${vad.modelPath}.") {
+        Vad(null, vadConfig)
+      }
 
       // ── Offline recognizer ──
       val modelDir = config.modelDir
@@ -310,7 +315,10 @@ class HybridSTT : HybridSTTSpec() {
         decodingMethod = "greedy_search"
       )
 
-      val offline = OfflineRecognizer(null, offlineConfig)
+      val offline =
+        createOrExplain("Failed to create the offline recognizer from the model files in $modelDir.") {
+          OfflineRecognizer(null, offlineConfig)
+        }
 
       runOnProcessingThread {
         this.vad = vadInstance

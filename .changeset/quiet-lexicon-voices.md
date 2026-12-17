@@ -21,6 +21,7 @@ Move to sherpa-onnx 2.0.4, which removes espeak-ng: nothing GPL-licensed is link
 **Fixed**
 
 - iOS errors reach JS as plain messages instead of `Error Domain=… UserInfo=…` dumps.
+- Android names the files it couldn't load when an STT or VAD model is missing or wrong, as iOS does.
 
 **Size**
 

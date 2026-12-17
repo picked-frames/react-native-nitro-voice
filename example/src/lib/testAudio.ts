@@ -135,7 +135,7 @@ function loadClip(id: ClipId): Promise<Float32Array> {
 }
 
 /** The clips joined by short pauses, then enough silence to close the last utterance. */
-async function buildSequence(clips: ClipId[]): Promise<Float32Array> {
+export async function buildSequence(clips: ClipId[]): Promise<Float32Array> {
   const pcm = await Promise.all(clips.map(loadClip))
   const pause = Math.round(PAUSE_S * RATE)
   const total = pcm.reduce((n, p) => n + p.length, 0) + pause * (pcm.length - 1) + TAIL_S * RATE

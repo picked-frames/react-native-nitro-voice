@@ -32,3 +32,7 @@ yarn-error.*
 
 # Model bucket staging (scripts/stage-models.sh)
 .r2-staging/
+
+# On-device tests: downloaded models, and the harness's cache and reports
+.test-models/
+.harness/
