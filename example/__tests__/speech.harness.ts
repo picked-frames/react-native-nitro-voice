@@ -223,4 +223,22 @@ describe('text to speech', () => {
     expect(seconds).toBeGreaterThan(2)
     expect(playedFor).toBeGreaterThan(seconds * 0.8)
   })
+
+  it('stops waiting when it is interrupted', async () => {
+    const tts = track(await NitroTTS.create({ modelDir: await installModel('kitten-nano-en'), type: 'kitten' }))
+    let ended = false
+    let finished = false
+    void tts.speakUntilDone(SENTENCE, { onDone: () => (finished = true) }).then(() => (ended = true))
+    // Long enough to be in the middle of the sentence.
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    expect(ended).toBe(false)
+
+    await tts.stop()
+    await until(() => ended, 'speakUntilDone to end', 2000)
+    expect(finished).toBe(false)
+
+    // It can still speak afterwards.
+    await tts.speakUntilDone('Hello.', { onDone: () => (finished = true) })
+    expect(finished).toBe(true)
+  })
 })
