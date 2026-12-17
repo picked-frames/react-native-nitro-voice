@@ -8,6 +8,8 @@ Fully offline, on-device **Speech-to-Text** and **Text-to-Speech** for React Nat
 
 - All inference runs on-device — no network calls, no cloud dependency
 - Models are not bundled — consumers download and manage their own model files
+- Large models can use more memory than an older phone has — see [Memory](#memory) before choosing
+- Includes a skill for coding agents — see [Coding agents](#coding-agents)
 - New Architecture only (Nitro Modules)
 - iOS 16.4+, Android API 29+
 
@@ -165,6 +167,74 @@ accuracy numbers do not transfer (the latency advantage is architectural and doe
 Because models aren't bundled, your app fetches them at runtime, stores them in a writable directory on-device (e.g. `RNFS.DocumentDirectoryPath`), and passes those local paths to `NitroSTT.create`, `NitroTTS.create`, and `startVADGated`. There's no prescribed transport — obtain the model files from the [sherpa-onnx model zoo](https://k2-fsa.github.io/sherpa/onnx/pretrained_models/index.html), host them wherever you like, and download them on first launch.
 
 The [example app](https://github.com/picked-frames/react-native-nitro-voice/tree/main/example) is a complete, working reference for this. Its catalog (`example/src/catalog/`) lists upstream model-zoo bundles, repacked from `.tar.bz2` to `.zip` with their filenames unchanged, and downloads each one with [`react-native-fs`](https://github.com/itinance/react-native-fs)' `downloadFile` before unpacking it with [`react-native-zip-archive`](https://github.com/mockingbot/react-native-zip-archive). TTS voices fetch the shared English lexicon alongside. The library's filename resolution then finds the encoder, tokens, lexicon and so on in each directory. The files are served from a Cloudflare R2 bucket (base URL injected via `example/.env`); `example/scripts/stage-models.sh` builds that bucket's contents from the upstream releases.
+
+## Memory
+
+A phone closes an app that uses too much memory, and JavaScript never sees an
+error. What counts is everything that is loaded at once. Every engine keeps its
+model in memory until you call `destroy()`, and an on-device LLM counts too.
+
+**On a phone with 4 GB, keep the total under about 1.2 GB.** iOS lets an app use
+2.2 GB on an iPhone 13, but the phone slows down well before that. Android has no
+fixed limit: it closes other apps first, then yours.
+
+| Loaded together | iPhone 13 (4 GB) | Galaxy S23 (8 GB) |
+|---|---|---|
+| Whisper tiny.en + KittenTTS + Qwen3 0.6B | 0.96 GB, full speed | 0.96 GB, full speed |
+| Whisper tiny.en + Kokoro v0.19 + Qwen3 0.6B | 1.2 GB, full speed | 1.3 GB, full speed |
+| Parakeet 0.6B + Kokoro v0.19 + Qwen3 0.6B | 1.8 GB. Kokoro took 34 s over a sentence that normally takes 10 s. iOS has closed a debug build at 1.9 GB | 2 GB. Kokoro ran at full speed, but Qwen3 took twice as long to reply |
+
+The peak of each model on its own:
+
+| Model | Files | iPhone 13 | Galaxy S23 |
+|---|---|---|---|
+| Silero VAD | 0.6 MB | 10 MB | 10 MB |
+| Zipformer streaming, English (int8) | 73 MB | 140 MB | 150 MB |
+| Whisper tiny.en (int8) | 103 MB | 425 MB | 360 MB |
+| SenseVoice (int8) | 237 MB | 350 MB | 385 MB |
+| Parakeet TDT 0.6B v2 (int8) | 661 MB | 1 GB | 1 GB |
+| Piper, Amy low | 63 MB | 250–390 MB | 230–320 MB |
+| KittenTTS nano (fp16) | 24 MB | 190–405 MB | 165–320 MB |
+| Kokoro v1.1 (int8), English only | 168 MB | 395–535 MB | 355–470 MB |
+| Kokoro v0.19 | 351 MB | 575 MB | 580–690 MB |
+| Qwen3 0.6B (Q4_K_M), with llama.rn | 397 MB | 335 MB | 295 MB |
+
+Measured in a release build with sherpa-onnx 2.0.4, on the CPU with 2 threads
+(Qwen3 on the GPU on the iPhone). The app itself comes on top, which is about
+75 MB on Android. The peak for speech-to-text is from a 17-second utterance. For
+voices, the lower figure is from a 4-second sentence and the higher one from a
+15-second sentence. Leave some room, because repeated runs on the S23 used up to
+40 MB more. For a model that isn't listed, add 100–400 MB to the size of the files
+it loads.
+
+To use less:
+
+- **Speak one sentence at a time.** A voice needs more memory the longer the
+  sentence is, and keeps it until `destroy()`. Splitting a 15-second sentence into
+  three lowered the peak of Piper, KittenTTS and Kokoro v1.1 by about 140 MB on the
+  iPhone and 100 MB on the S23.
+- **Destroy engines when a screen closes**, also when it closes while `create()`
+  is still running. A second copy of a large voice is enough to get the app closed.
+  Android leaves the freed memory with the app and reuses it for the next model, so
+  a profiler still shows it as used. That isn't a leak.
+- **Load only what the screen needs.** Streaming recognition with Zipformer needs
+  less than half of what Whisper tiny does.
+- **Choose the models by phone.** For example, with
+  [`react-native-device-info`](https://github.com/react-native-device-info/react-native-device-info):
+
+```typescript
+import DeviceInfo from 'react-native-device-info';
+
+// Phones report a little less than they are sold with: 3.8e9 bytes on a 4 GB
+// iPhone 13, and 7.4e9 on an 8 GB Galaxy S23.
+const small = (await DeviceInfo.getTotalMemory()) < 5e9;
+const voice = small ? 'kitten-nano-en' : 'kokoro-en-v0_19';
+```
+
+On iOS, the
+[increased memory limit](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.kernel.increased-memory-limit)
+entitlement raises the limit on some devices. It doesn't add memory, so it won't
+stop the phone from slowing down.
 
 ## Expo (config plugin)
 
@@ -441,7 +511,7 @@ utterance cut off by the call ends there. The same goes for `NitroSTT`'s microph
 |--------|-------------|
 | `NitroTTS.create(config: TTSConfig)` | Factory — creates and initializes TTS engine |
 | `speak(text, callbacks)` | Generate speech with `onAudioChunk` / `onGenerated` / `onDone`. Plays the audio unless `playback: false`. Resolves at end of *generation*. |
-| `speakUntilDone(text, callbacks?)` | As above, but resolves when playback has finished. |
+| `speakUntilDone(text, callbacks?)` | As above, but resolves when playback has finished, or when `stop()`, `destroy()` or another `speak()` cuts it short. `onDone` only fires in the first case. |
 | `stop()` | Stop generation and playback. Neither `onGenerated` nor `onDone` fires. |
 | `destroy()` | Release all native resources |
 | `sampleRate` | Output sample rate of loaded model |
@@ -552,6 +622,45 @@ interface AudioConfig {
 
 // 'coreml' is iOS only and 'xnnpack' Android only; each falls back to the CPU elsewhere.
 type ExecutionProvider = 'cpu' | 'coreml' | 'xnnpack'
+```
+
+## Coding agents
+
+From version 0.2.1, the package includes a
+[skill](https://github.com/picked-frames/react-native-nitro-voice/blob/main/packages/react-native-nitro-voice/skills/react-native-nitro-voice/SKILL.md)
+for coding agents such as Claude Code, Codex and Cursor. It tells the agent how to
+set the library up, choose models that fit the phones you support, take turns
+without the app hearing itself, and track down common problems.
+
+**Add it.** In your app's folder, with the library already installed, run the
+[`skills`](https://github.com/vercel-labs/skills) tool:
+
+```bash
+npx skills sync
+```
+
+It links the skill from `node_modules` into the folder your agent reads, such as
+`.claude/skills/`, so it stays in step with the version you have installed. It also
+adds the links to `.gitignore`, so everyone on the team runs the command once.
+
+This needs Node 22.20 or later. On an older version, run
+`npx skills experimental_sync` instead. That one copies the skill, so run it again
+after you update the library.
+
+**Use it.** Ask for what you want, and the agent loads the skill when the task
+calls for it:
+
+- "Add push-to-talk transcription with react-native-nitro-voice."
+- "Which speech models can we use if we support phones with 4 GB of memory?"
+- "The voice assistant keeps answering itself. Fix it."
+
+If it doesn't pick the skill up, name it: "Use the react-native-nitro-voice skill".
+In Claude Code you can also type `/react-native-nitro-voice`.
+
+**Without the tool,** add this line to your `AGENTS.md` or `CLAUDE.md`:
+
+```md
+Before working on speech, read node_modules/react-native-nitro-voice/skills/react-native-nitro-voice/SKILL.md
 ```
 
 ## Example App

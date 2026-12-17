@@ -137,6 +137,9 @@ jobs:
           app: android/app/build/outputs/apk/debug/app-debug.apk
           harnessArgs: --config jest.harness.config.mjs
           cacheAvd: "false"
+          # Once Metro's cache has been saved, every later run on Linux fails after its tests pass:
+          # https://github.com/callstackincubator/react-native-harness/issues/299
+          cacheSavePolicy: "never"
           uploadVisualTestArtifacts: "false"
 
   package:

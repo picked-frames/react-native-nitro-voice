@@ -18,7 +18,7 @@ beforeEach(() => {
     stopMic: jest.fn(),
     stop: ok(),
   }
-  mockNative.TTS = { initialize: ok(), speak: ok() }
+  mockNative.TTS = { initialize: ok(), speak: ok(), stop: ok(), destroy: ok() }
   mockNative.VAD = { initialize: ok() }
 })
 
@@ -67,4 +67,41 @@ it('speakUntilDone waits for playback, not just generation', async () => {
   onDone()
   await spoken
   expect(settled).toHaveBeenCalled()
+})
+
+// The native side doesn't call onDone for speech that was cut short.
+it.each<[string, (tts: NitroTTS) => Promise<void>]>([
+  ['stop()', (tts) => tts.stop()],
+  ['destroy()', (tts) => tts.destroy()],
+  ['speak()', (tts) => tts.speak('Wait')],
+])('speakUntilDone ends when %s interrupts it', async (_, interrupt) => {
+  const tts = await NitroTTS.create({ modelDir: '/m', type: 'vits' })
+  const onDone = jest.fn()
+  const settled = jest.fn()
+  tts.speakUntilDone('Hello', { onDone }).then(settled)
+
+  await interrupt(tts)
+  await new Promise(setImmediate)
+  expect(settled).toHaveBeenCalled()
+  expect(onDone).not.toHaveBeenCalled()
+})
+
+it('stopping only ends the speech that was playing when it was called', async () => {
+  const tts = await NitroTTS.create({ modelDir: '/m', type: 'vits' })
+  let stopped = () => {}
+  mockNative.TTS!.stop = jest.fn(() => new Promise<void>((r) => (stopped = r)))
+  const first = jest.fn()
+  const second = jest.fn()
+
+  tts.speakUntilDone('Hello').then(first)
+  const stopping = tts.stop()
+  await new Promise(setImmediate)
+  expect(first).not.toHaveBeenCalled() // still audible until the native side has stopped
+
+  tts.speakUntilDone('Again').then(second)
+  stopped()
+  await stopping
+  await new Promise(setImmediate)
+  expect(first).toHaveBeenCalled()
+  expect(second).not.toHaveBeenCalled()
 })

@@ -187,6 +187,8 @@ const noop = () => {}
 
 export class NitroTTS {
   private hybrid: TTS
+  /** Ends the wait of the latest `speakUntilDone`: cut short, its `onDone` never fires. */
+  private endWait: () => void = noop
 
   private constructor(hybrid: TTS) {
     this.hybrid = hybrid
@@ -215,6 +217,8 @@ export class NitroTTS {
    * Await `onDone` if you need the audio to have actually finished.
    */
   async speak(text: string, callbacks: TTSCallbacks = {}): Promise<void> {
+    // The native side drops whatever was being spoken.
+    this.endWait()
     return this.hybrid.speak(
       text,
       callbacks.onAudioChunk ?? noop,
@@ -223,29 +227,31 @@ export class NitroTTS {
     )
   }
 
-  /** Convenience: resolves when playback has finished, not just generation. */
+  /**
+   * Convenience: resolves when playback has finished, not just generation.
+   *
+   * Also resolves when `stop()`, `destroy()` or another `speak()` cuts it short.
+   * `onDone` doesn't fire then, which is how to tell the two apart.
+   */
   speakUntilDone(text: string, callbacks: TTSCallbacks = {}): Promise<void> {
     return new Promise<void>((resolve, reject) => {
-      this.hybrid
-        .speak(
-          text,
-          callbacks.onAudioChunk ?? noop,
-          callbacks.onGenerated ?? noop,
-          () => {
-            callbacks.onDone?.()
-            resolve()
-          }
-        )
-        .catch(reject)
+      const onDone = () => {
+        callbacks.onDone?.()
+        resolve()
+      }
+      this.speak(text, { ...callbacks, onDone }).catch(reject)
+      this.endWait = resolve
     })
   }
 
   async stop(): Promise<void> {
-    return this.hybrid.stop()
+    // Read first: new speech can start while this one is stopping.
+    const endWait = this.endWait
+    await this.hybrid.stop().finally(endWait)
   }
 
   async destroy(): Promise<void> {
-    return this.hybrid.destroy()
+    await this.hybrid.destroy().finally(this.endWait)
   }
 
   get sampleRate(): number {
