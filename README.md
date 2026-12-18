@@ -4,14 +4,24 @@
 [![npm downloads](https://img.shields.io/npm/dm/react-native-nitro-voice)](https://www.npmjs.com/package/react-native-nitro-voice)
 [![license](https://img.shields.io/npm/l/react-native-nitro-voice)](https://www.npmjs.com/package/react-native-nitro-voice)
 
-Fully offline, on-device **Speech-to-Text** and **Text-to-Speech** for React Native, powered by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) and [Nitro Modules](https://github.com/mrousavy/nitro).
+Fully offline, on-device **Speech-to-Text**, **Text-to-Speech**, and **Voice Activity Detection** for React Native, powered by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) and [Nitro Modules](https://github.com/mrousavy/nitro).
 
-- All inference runs on-device — no network calls, no cloud dependency
+- Works with Whisper, Zipformer, SenseVoice, Kokoro, Piper, KittenTTS and other sherpa-onnx models — see [Model Directory Structure](#model-directory-structure)
 - Models are not bundled — consumers download and manage their own model files
-- Large models can use more memory than an older phone has — see [Memory](#memory) before choosing
+- STT, TTS and VAD all run on the device, with no network calls
+- Large models can use more memory than an older phone has — see the [Memory](#memory) guide before choosing
+- Optional acceleration: Core ML on iOS, XNNPACK on Android
 - Includes a skill for coding agents — see [Coding agents](#coding-agents)
 - New Architecture only (Nitro Modules)
 - iOS 16.4+, Android API 29+
+
+<div align="center">
+
+https://github.com/user-attachments/assets/72737862-e1f7-4cc1-8970-13380afc1825
+
+*The [showcase app](https://github.com/picked-frames/react-native-nitro-voice/tree/main/examples/showcase), running fully offline on an iPhone 13.*
+
+</div>
 
 ## Features
 
