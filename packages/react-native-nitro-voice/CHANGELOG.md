@@ -1,5 +1,21 @@
 # react-native-nitro-voice
 
+## 0.2.1
+
+### Patch Changes
+
+- [#13](https://github.com/picked-frames/react-native-nitro-voice/pull/13) [`ccc9f0b`](https://github.com/picked-frames/react-native-nitro-voice/commit/ccc9f0b60d4be5073d6c7c1a24f2208ab30125cb) Thanks [@picked-frames](https://github.com/picked-frames)! - Words with a curly apostrophe, such as "you’ll" or "it’s", are no longer skipped. Language models and phone keyboards often write them that way, but lexicons only have the straight apostrophe, so `speak()` now straightens apostrophes inside words first.
+
+- [#13](https://github.com/picked-frames/react-native-nitro-voice/pull/13) [`ccc9f0b`](https://github.com/picked-frames/react-native-nitro-voice/commit/ccc9f0b60d4be5073d6c7c1a24f2208ab30125cb) Thanks [@picked-frames](https://github.com/picked-frames)! - Long text no longer crashes the app with KittenTTS. The model takes about 500 sounds at once and sherpa-onnx gave it all of the text, so a few long sentences were enough to go over. `speak()` now splits the text at sentence ends and plays the pieces without a gap. That also means speech starts after the first sentence instead of after the last, and `stop()` takes effect between sentences.
+
+- [#13](https://github.com/picked-frames/react-native-nitro-voice/pull/13) [`ccc9f0b`](https://github.com/picked-frames/react-native-nitro-voice/commit/ccc9f0b60d4be5073d6c7c1a24f2208ab30125cb) Thanks [@picked-frames](https://github.com/picked-frames)! - English voices that read from a lexicon now say numbers instead of skipping them. `speak()` writes out amounts of money, times, decimals, percentages, ordinals, years and ranges first, for KittenTTS and for any voice whose lexicons are named as English. The same rules are exported as `spellOutNumbers()` for lexicons named otherwise.
+
+- [#11](https://github.com/picked-frames/react-native-nitro-voice/pull/11) [`365e473`](https://github.com/picked-frames/react-native-nitro-voice/commit/365e4734176c09b3393873b853114c5908faf252) Thanks [@picked-frames](https://github.com/picked-frames)! - `speakUntilDone()` now resolves when `stop()`, `destroy()` or another `speak()` cuts the speech short. It used to wait forever, so an app that let people interrupt a reply never got past the `await`. `onDone` still fires only when the speech has played to the end.
+
+- [#11](https://github.com/picked-frames/react-native-nitro-voice/pull/11) [`365e473`](https://github.com/picked-frames/react-native-nitro-voice/commit/365e4734176c09b3393873b853114c5908faf252) Thanks [@picked-frames](https://github.com/picked-frames)! - Add a memory guide to the README, with figures for common models measured on an iPhone 13 and a Galaxy S23, and how much a 4 GB phone can take. The package now also includes a skill for coding agents, which `npx skills sync` can install.
+
+- [#13](https://github.com/picked-frames/react-native-nitro-voice/pull/13) [`ccc9f0b`](https://github.com/picked-frames/react-native-nitro-voice/commit/ccc9f0b60d4be5073d6c7c1a24f2208ab30125cb) Thanks [@picked-frames](https://github.com/picked-frames)! - Add a second example app, the showcase: a voice assistant to type or talk to, running entirely on the phone and made to fit one with 4 GB of memory. The first example is now called the demo and lives in `examples/demo`.
+
 ## 0.2.0
 
 ### Minor Changes
