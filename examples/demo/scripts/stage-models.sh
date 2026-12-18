@@ -9,7 +9,7 @@
 # whose name contains one of the filters (e.g. `kitten lexicon silero`) are
 # restaged, and everything else is left as it is.
 #
-# Output, under example/.r2-staging/ (gitignored):
+# Output, under examples/demo/.r2-staging/ (gitignored):
 #   bucket/   the bucket root, as-is:
 #     models/        the files the catalog downloads
 #     licenses/      licence texts for the hosted files that don't carry one

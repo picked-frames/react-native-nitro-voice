@@ -30,6 +30,7 @@ namespace NitroModules { class ArrayBufferHolder; }
 #include <optional>
 #include "TTSModelFiles.hpp"
 #include "ExecutionProvider.hpp"
+#include <vector>
 #include <NitroModules/ArrayBuffer.hpp>
 #include <functional>
 #include <NitroModules/ArrayBufferHolder.hpp>
@@ -97,8 +98,8 @@ namespace margelo::nitro::nitrovoice {
       auto __value = std::move(__result.value());
       return __value;
     }
-    inline std::shared_ptr<Promise<void>> speak(const std::string& text, const std::function<void(const std::shared_ptr<ArrayBuffer>& /* samples */, double /* sampleRate */)>& onAudioChunk, const std::function<void()>& onGenerated, const std::function<void()>& onDone) override {
-      auto __result = _swiftPart.speak(text, onAudioChunk, onGenerated, onDone);
+    inline std::shared_ptr<Promise<void>> speak(const std::vector<std::string>& passages, const std::function<void(const std::shared_ptr<ArrayBuffer>& /* samples */, double /* sampleRate */)>& onAudioChunk, const std::function<void()>& onGenerated, const std::function<void()>& onDone) override {
+      auto __result = _swiftPart.speak(passages, onAudioChunk, onGenerated, onDone);
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());
       }

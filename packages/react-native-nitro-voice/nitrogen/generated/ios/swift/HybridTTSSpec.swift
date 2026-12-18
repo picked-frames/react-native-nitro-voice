@@ -15,7 +15,7 @@ public protocol HybridTTSSpec_protocol: HybridObject {
 
   // Methods
   func initialize(config: TTSConfig) throws -> Promise<Void>
-  func speak(text: String, onAudioChunk: @escaping (_ samples: ArrayBuffer, _ sampleRate: Double) -> Void, onGenerated: @escaping () -> Void, onDone: @escaping () -> Void) throws -> Promise<Void>
+  func speak(passages: [String], onAudioChunk: @escaping (_ samples: ArrayBuffer, _ sampleRate: Double) -> Void, onGenerated: @escaping () -> Void, onDone: @escaping () -> Void) throws -> Promise<Void>
   func stop() throws -> Promise<Void>
   func destroy() throws -> Promise<Void>
 }

@@ -253,7 +253,7 @@ class HybridTTS : HybridTTSSpec() {
   // MARK: - Speak
 
   override fun speak(
-    text: String,
+    passages: Array<String>,
     onAudioChunk: (samples: ArrayBuffer, sampleRate: Double) -> Unit,
     onGenerated: () -> Unit,
     onDone: () -> Unit
@@ -320,17 +320,20 @@ class HybridTTS : HybridTTSSpec() {
           0
         }
       }
-      // Re-read inside the lock: destroy() may have freed the engine since.
-      val audio = engineLock.read {
-        tts?.generateWithConfigAndCallback(text, genConfig, callback)
+      for (passage in passages) {
+        val producedBefore = samplesProduced
+        // Re-read inside the lock: destroy() may have freed the engine since.
+        val audio = engineLock.read {
+          tts?.generateWithConfigAndCallback(passage, genConfig, callback)
+        }
+
+        // Suppress callbacks for an utterance that stop()/destroy() superseded.
+        if (audio == null || generation.get() != myGeneration) return@async
+
+        // Not every model family is sure to call the callback (Kitten didn't before
+        // sherpa-onnx 2.0.4), but the finished audio is always returned.
+        if (samplesProduced == producedBefore && audio.samples.isNotEmpty()) deliver(audio.samples)
       }
-
-      // Suppress callbacks for an utterance that stop()/destroy() superseded.
-      if (audio == null || generation.get() != myGeneration) return@async
-
-      // Not every model family is sure to call the callback (Kitten didn't before
-      // sherpa-onnx 2.0.4), but the finished utterance is always returned.
-      if (samplesProduced == 0L && audio.samples.isNotEmpty()) deliver(audio.samples)
 
       if (samplesProduced == 0L) throw IllegalStateException(NO_AUDIO_MESSAGE)
 

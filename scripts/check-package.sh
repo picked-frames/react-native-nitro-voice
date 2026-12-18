@@ -17,7 +17,7 @@ case "$platform" in ios|android) ;; *) echo "usage: $0 ios|android" >&2; exit 2 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 lib="$repo/packages/react-native-nitro-voice"
 # The Expo SDK the example uses, e.g. 57.
-sdk="$(node -p "require('$repo/example/package.json').dependencies.expo.match(/\d+/)[0]")"
+sdk="$(node -p "require('$repo/examples/demo/package.json').dependencies.expo.match(/\d+/)[0]")"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 

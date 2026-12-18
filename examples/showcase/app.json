@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "NitroVoice Showcase",
+    "slug": "nitro-voice-showcase",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#e4eae1",
+    "icon": "./assets/icon.png",
+    "scheme": "nitrovoiceshowcase",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "com.pickedframes.nitrovoiceshowcase",
+      "infoPlist": {
+        "CFBundleDisplayName": "Nitro Voice"
+      }
+    },
+    "android": {
+      "package": "com.pickedframes.nitrovoiceshowcase",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#e4eae1"
+      }
+    },
+    "plugins": [
+      "./plugins/withLocalNotificationsOnly",
+      [
+        "react-native-nitro-voice",
+        {
+          "microphonePermission": "Nitro Voice listens so you can talk to the assistant. Your voice never leaves this phone."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 29
+          },
+          "ios": {
+            "enableSceneSupport": true
+          }
+        }
+      ],
+      "llama.rn",
+      "expo-asset",
+      "expo-notifications",
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Nitro Voice reads your calendar when you ask what's on it. Nothing leaves this phone."
+        }
+      ]
+    ]
+  }
+}

@@ -141,10 +141,26 @@ const tts = await NitroTTS.create({
 
 Both are comma-separated lists of filenames in `modelDir` or absolute paths. The
 rules are applied from left to right, so keep the order above for Chinese.
-Without `lexicon`, `speak()` rejects because nothing can be pronounced. Without
-`ruleFsts`, digits are skipped like any other word the lexicon doesn't have. A
-file called `rule.fst` is loaded on its own. Kokoro's `lang` and `dictDir`
-settings have no equivalent here because sherpa-onnx 2.x ignores them.
+Without `lexicon`, `speak()` rejects because nothing can be pronounced. A file
+called `rule.fst` is loaded on its own. Kokoro's `lang` and `dictDir` settings
+have no equivalent here because sherpa-onnx 2.x ignores them.
+
+A word that isn't in the lexicon is skipped, and so are digits. Lexicons spell
+contractions with a straight apostrophe, so `speak()` straightens curly ones
+inside words ("you’ll" becomes "you'll") for every voice. For English,
+`speak()` writes numbers out first: amounts of money (`$12.50`, `£3 million`),
+times (`7:45`, `9 a.m.`), decimals, percentages, ordinals, years and ranges
+(`3-5`). It does this for KittenTTS, and for any voice whose lexicons all have
+English in their filename (`lexicon-en-us.txt`, `lexicon-us-en.txt`,
+`lexicon-gb-en.txt`) and no `ruleFsts`. For a lexicon named otherwise, call
+`spellOutNumbers(text)` yourself before `speak()`.
+
+Kokoro's English lexicons also leave out words that Kokoro's own front end works
+out with suffix rules, such as "minutes", "asked" and "that's".
+[`kokoro-extra-lexicon.py`](https://github.com/picked-frames/react-native-nitro-voice/blob/main/examples/showcase/scripts/kokoro-extra-lexicon.py)
+writes them into a second lexicon to load next to the first. The
+[showcase app](https://github.com/picked-frames/react-native-nitro-voice/tree/main/examples/showcase)
+ships the ones it made, in `assets/`.
 
 ### VAD Model
 
@@ -166,7 +182,7 @@ accuracy numbers do not transfer (the latency advantage is architectural and doe
 
 Because models aren't bundled, your app fetches them at runtime, stores them in a writable directory on-device (e.g. `RNFS.DocumentDirectoryPath`), and passes those local paths to `NitroSTT.create`, `NitroTTS.create`, and `startVADGated`. There's no prescribed transport — obtain the model files from the [sherpa-onnx model zoo](https://k2-fsa.github.io/sherpa/onnx/pretrained_models/index.html), host them wherever you like, and download them on first launch.
 
-The [example app](https://github.com/picked-frames/react-native-nitro-voice/tree/main/example) is a complete, working reference for this. Its catalog (`example/src/catalog/`) lists upstream model-zoo bundles, repacked from `.tar.bz2` to `.zip` with their filenames unchanged, and downloads each one with [`react-native-fs`](https://github.com/itinance/react-native-fs)' `downloadFile` before unpacking it with [`react-native-zip-archive`](https://github.com/mockingbot/react-native-zip-archive). TTS voices fetch the shared English lexicon alongside. The library's filename resolution then finds the encoder, tokens, lexicon and so on in each directory. The files are served from a Cloudflare R2 bucket (base URL injected via `example/.env`); `example/scripts/stage-models.sh` builds that bucket's contents from the upstream releases.
+The [demo app](https://github.com/picked-frames/react-native-nitro-voice/tree/main/examples/demo) is a complete, working reference for this. Its catalog (`examples/demo/src/catalog/`) lists upstream model-zoo bundles, repacked from `.tar.bz2` to `.zip` with their filenames unchanged, and downloads each one with [`react-native-fs`](https://github.com/itinance/react-native-fs)' `downloadFile` before unpacking it with [`react-native-zip-archive`](https://github.com/mockingbot/react-native-zip-archive). TTS voices fetch the shared English lexicon alongside. The library's filename resolution then finds the encoder, tokens, lexicon and so on in each directory. The files are served from a Cloudflare R2 bucket (base URL injected via `examples/demo/.env`); `examples/demo/scripts/stage-models.sh` builds that bucket's contents from the upstream releases.
 
 ## Memory
 
@@ -209,7 +225,8 @@ it loads.
 
 To use less:
 
-- **Speak one sentence at a time.** A voice needs more memory the longer the
+- **Keep sentences short.** `speak()` generates one sentence at a time, so the
+  length of the text doesn't matter, but a voice needs more memory the longer the
   sentence is, and keeps it until `destroy()`. Splitting a 15-second sentence into
   three lowered the peak of Piper, KittenTTS and Kokoro v1.1 by about 140 MB on the
   iPhone and 100 MB on the S23.
@@ -546,6 +563,12 @@ utterance cut off by the call ends there. The same goes for `NitroSTT`'s microph
 | `resolveTTSFiles(modelDir, type, overrides?)` | The same for `NitroTTS.create` |
 | `describeModelDir(modelDir, resolved)` | The above as text, with what's in the directory and what is missing. `create` adds this to its errors. |
 
+### Text
+
+| Function | Description |
+|--------|-------------|
+| `spellOutNumbers(text)` | Writes numbers, money, times, decimals, percentages, ordinals, years and ranges out as English words. `speak()` does this itself for English lexicons; see [Several languages, and numbers](#several-languages-and-numbers). |
+
 ## Types
 
 ```typescript
@@ -663,21 +686,29 @@ In Claude Code you can also type `/react-native-nitro-voice`.
 Before working on speech, read node_modules/react-native-nitro-voice/skills/react-native-nitro-voice/SKILL.md
 ```
 
-## Example App
+## Example Apps
 
-The [example app](https://github.com/picked-frames/react-native-nitro-voice/tree/main/example) has a screen for each part of the library: streaming and VAD-gated speech-to-text, text-to-speech, voice activity detection and raw microphone frames. Its Assistant screen puts them together with an on-device LLM. The speech-to-text and VAD screens can also run on bundled recordings, so you can try them on a simulator.
+**[Showcase](https://github.com/picked-frames/react-native-nitro-voice/tree/main/examples/showcase)** is a finished app: a voice assistant you can type or talk to, with everything running on the phone, including a 1.2B language model. It's made to fit a phone with 4 GB of memory. The models download on first launch, so there's nothing to set up:
+
+```bash
+# In the repo root
+npm install
+npm run showcase -- ios    # or: npm run showcase -- android
+```
+
+**[Demo](https://github.com/picked-frames/react-native-nitro-voice/tree/main/examples/demo)** has a screen for each part of the library: streaming and VAD-gated speech-to-text, text-to-speech, voice activity detection and raw microphone frames. Its Assistant screen puts them together with an on-device LLM. The speech-to-text and VAD screens can also run on bundled recordings, so you can try them on a simulator.
 
 ```bash
 # In the repo root
 npm install
 
-cd example
+cd examples/demo
 cp .env.sample .env    # then edit it, as the comment in the file says
 npx expo prebuild --clean
 npm run ios            # or: npm run android
 ```
 
-The [example's README](https://github.com/picked-frames/react-native-nitro-voice/blob/main/example/README.md) covers the model bucket, the Assistant and the on-device tests.
+[Its README](https://github.com/picked-frames/react-native-nitro-voice/blob/main/examples/demo/README.md) covers the model bucket, the Assistant and the on-device tests.
 
 ## A note on model licences
 

@@ -19,6 +19,7 @@ namespace margelo::nitro::nitrovoice { struct TTSConfig; }
 #include <NitroModules/Promise.hpp>
 #include "TTSConfig.hpp"
 #include <string>
+#include <vector>
 #include <NitroModules/ArrayBuffer.hpp>
 #include <functional>
 
@@ -55,7 +56,7 @@ namespace margelo::nitro::nitrovoice {
     public:
       // Methods
       virtual std::shared_ptr<Promise<void>> initialize(const TTSConfig& config) = 0;
-      virtual std::shared_ptr<Promise<void>> speak(const std::string& text, const std::function<void(const std::shared_ptr<ArrayBuffer>& /* samples */, double /* sampleRate */)>& onAudioChunk, const std::function<void()>& onGenerated, const std::function<void()>& onDone) = 0;
+      virtual std::shared_ptr<Promise<void>> speak(const std::vector<std::string>& passages, const std::function<void(const std::shared_ptr<ArrayBuffer>& /* samples */, double /* sampleRate */)>& onAudioChunk, const std::function<void()>& onGenerated, const std::function<void()>& onDone) = 0;
       virtual std::shared_ptr<Promise<void>> stop() = 0;
       virtual std::shared_ptr<Promise<void>> destroy() = 0;
 
