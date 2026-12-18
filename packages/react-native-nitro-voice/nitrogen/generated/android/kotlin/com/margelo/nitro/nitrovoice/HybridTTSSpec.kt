@@ -41,12 +41,12 @@ abstract class HybridTTSSpec: HybridObject() {
   @Keep
   abstract fun initialize(config: TTSConfig): Promise<Unit>
   
-  abstract fun speak(text: String, onAudioChunk: (samples: ArrayBuffer, sampleRate: Double) -> Unit, onGenerated: () -> Unit, onDone: () -> Unit): Promise<Unit>
+  abstract fun speak(passages: Array<String>, onAudioChunk: (samples: ArrayBuffer, sampleRate: Double) -> Unit, onGenerated: () -> Unit, onDone: () -> Unit): Promise<Unit>
   
   @DoNotStrip
   @Keep
-  private fun speak_cxx(text: String, onAudioChunk: Func_void_std__shared_ptr_ArrayBuffer__double, onGenerated: Func_void, onDone: Func_void): Promise<Unit> {
-    val __result = speak(text, onAudioChunk, onGenerated, onDone)
+  private fun speak_cxx(passages: Array<String>, onAudioChunk: Func_void_std__shared_ptr_ArrayBuffer__double, onGenerated: Func_void, onDone: Func_void): Promise<Unit> {
+    val __result = speak(passages, onAudioChunk, onGenerated, onDone)
     return __result
   }
   

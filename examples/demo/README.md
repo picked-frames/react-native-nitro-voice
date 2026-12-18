@@ -1,6 +1,6 @@
-# react-native-nitro-voice — example
+# Demo
 
-An [Expo](https://expo.dev) (CNG) app demonstrating fully on-device speech-to-text and text-to-speech with `react-native-nitro-voice`.
+An [Expo](https://expo.dev) (CNG) app with a screen for each part of `react-native-nitro-voice`, and a choice of models to try on each. For a finished app built on one set of models, see the [showcase](../showcase).
 
 ## Setup
 

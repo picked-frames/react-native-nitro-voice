@@ -189,6 +189,24 @@ describe('text to speech', () => {
     expect(wordErrorRate(transcripts.join(' '), SENTENCE)).toBeLessThan(0.3)
   })
 
+  it('speaks more than the model takes at once, piece by piece', async () => {
+    const tts = track(
+      await NitroTTS.create({ modelDir: await installModel('kitten-nano-en'), type: 'kitten', playback: false })
+    )
+    const seconds = async (text: string) => {
+      const chunks: number[] = []
+      await tts.speakUntilDone(text, {
+        onAudioChunk: (samples) => chunks.push(samples.byteLength / 4 / tts.sampleRate),
+      })
+      return chunks
+    }
+    const one = (await seconds(SENTENCE))[0]!
+    // About 1200 sounds. The model takes 512, and going over used to crash the app.
+    const many = await seconds(Array(20).fill(SENTENCE).join(' '))
+    expect(many.length).toBe(20)
+    expect(Math.abs(many.reduce((a, b) => a + b) / (one * 20) - 1)).toBeLessThan(0.1)
+  })
+
   it('speaks two languages and reads numbers out', async () => {
     const modelDir = await installModel('kokoro-multi-lang')
     const lexicon = 'lexicon-us-en.txt,lexicon-zh.txt'

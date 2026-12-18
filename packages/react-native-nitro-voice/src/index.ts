@@ -19,6 +19,9 @@ import {
   resolveSTTFiles,
   resolveTTSFiles,
 } from './modelFiles'
+import { straightenApostrophes } from './apostrophes'
+import { spellOutNumbers } from './numbers'
+import { splitIntoPassages } from './passages'
 
 /**
  * Exposed for debugging: given a model directory, report which file was matched
@@ -26,6 +29,7 @@ import {
  * library actually found, rather than guessing at filenames.
  */
 export { resolveSTTFiles, resolveTTSFiles, describeModelDir }
+export { spellOutNumbers }
 
 // Re-export types for consumers
 export type {
@@ -185,13 +189,40 @@ export interface TTSCallbacks {
 
 const noop = () => {}
 
+/**
+ * Whether the voice reads English from a lexicon, so it says numbers only once
+ * they are written out as words. KittenTTS only speaks English; for the others,
+ * every lexicon's filename has to say so (`lexicon-en-us.txt`,
+ * `lexicon-gb-en.txt`). Rule files do the writing out themselves.
+ */
+function speaksEnglishFromLexicon(
+  type: TTSModelType,
+  files: TTSModelFiles
+): boolean {
+  if (files.ruleFsts) return false
+  if (type === 'kitten') return true
+  const names = (files.lexicon ?? '')
+    .split(',')
+    .map((path) => path.trim().split('/').pop() ?? '')
+    .filter(Boolean)
+  return names.length > 0 && names.every((n) => /(^|[-_.])en([-_.]|$)/i.test(n))
+}
+
 export class NitroTTS {
   private hybrid: TTS
+  private readonly type: TTSModelType
+  private readonly writeOutNumbers: boolean
   /** Ends the wait of the latest `speakUntilDone`: cut short, its `onDone` never fires. */
   private endWait: () => void = noop
 
-  private constructor(hybrid: TTS) {
+  private constructor(
+    hybrid: TTS,
+    type: TTSModelType,
+    writeOutNumbers: boolean
+  ) {
     this.hybrid = hybrid
+    this.type = type
+    this.writeOutNumbers = writeOutNumbers
   }
 
   static async create(config: TTSConfig): Promise<NitroTTS> {
@@ -207,7 +238,11 @@ export class NitroTTS {
       config.modelDir,
       files as Record<string, string | undefined>
     )
-    return new NitroTTS(hybrid)
+    return new NitroTTS(
+      hybrid,
+      config.type,
+      speaksEnglishFromLexicon(config.type, files)
+    )
   }
 
   /**
@@ -215,12 +250,19 @@ export class NitroTTS {
    *
    * Resolves when generation finishes — which is well before playback does.
    * Await `onDone` if you need the audio to have actually finished.
+   *
+   * Curly apostrophes inside words ("you’ll") are straightened first, since
+   * lexicons only have the straight ones. For an English voice that reads from
+   * a lexicon, numbers, times, money and the like are also written out as
+   * words (see `spellOutNumbers`).
    */
   async speak(text: string, callbacks: TTSCallbacks = {}): Promise<void> {
     // The native side drops whatever was being spoken.
     this.endWait()
+    const straight = straightenApostrophes(text)
+    const words = this.writeOutNumbers ? spellOutNumbers(straight) : straight
     return this.hybrid.speak(
-      text,
+      splitIntoPassages(words, this.type),
       callbacks.onAudioChunk ?? noop,
       callbacks.onGenerated ?? noop,
       callbacks.onDone ?? noop

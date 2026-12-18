@@ -28,7 +28,7 @@
     "react-native": "0.86.3",
     "react-native-fs": "^2.20.0",
     "react-native-nitro-modules": "0.37.2",
-    "react-native-nitro-voice": "../packages/react-native-nitro-voice",
+    "react-native-nitro-voice": "../../packages/react-native-nitro-voice",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.0",
     "react-native-zip-archive": "^8.0.1"

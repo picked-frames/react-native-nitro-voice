@@ -212,7 +212,7 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
   // MARK: - Speak
 
   func speak(
-    text: String,
+    passages: [String],
     onAudioChunk: @escaping (_ samples: ArrayBuffer, _ sampleRate: Double) -> Void,
     onGenerated: @escaping () -> Void,
     onDone: @escaping () -> Void
@@ -249,51 +249,53 @@ class HybridTTS: HybridTTSSpec, @unchecked Sendable {
 
       let contextPtr = Unmanaged.passRetained(callbackContext).toOpaque()
 
-      let generated = SherpaOnnxOfflineTtsGenerateWithConfig(
-        tts,
-        text,
-        &genConfig,
-        { samplesPtr, count, _, arg in
-          guard let arg = arg else { return 0 }
-          let ctx = Unmanaged<TTSCallbackContext>.fromOpaque(arg).takeUnretainedValue()
+      for passage in passages {
+        guard isCurrent() else { break }
+        let deliveredBefore = callbackContext.delivered
 
-          guard ctx.isCurrent() else { return 0 }
+        let generated = SherpaOnnxOfflineTtsGenerateWithConfig(
+          tts,
+          passage,
+          &genConfig,
+          { samplesPtr, count, _, arg in
+            guard let arg = arg else { return 0 }
+            let ctx = Unmanaged<TTSCallbackContext>.fromOpaque(arg).takeUnretainedValue()
 
-          if let samplesPtr = samplesPtr, count > 0 {
-            ctx.deliver(samplesPtr, count: Int(count))
-          }
-          return 1
-        },
-        contextPtr
-      )
+            guard ctx.isCurrent() else { return 0 }
 
-      let ctx = Unmanaged<TTSCallbackContext>.fromOpaque(contextPtr).takeRetainedValue()
+            if let samplesPtr = samplesPtr, count > 0 {
+              ctx.deliver(samplesPtr, count: Int(count))
+            }
+            return 1
+          },
+          contextPtr
+        )
 
-      // The C API allocates and returns the whole utterance even when a progress
-      // callback is supplied — not freeing it leaks every generated sample.
-      // It returns NULL when nothing was generated.
-      defer {
-        if let generated = generated {
-          SherpaOnnxDestroyOfflineTtsGeneratedAudio(generated)
+        // It returns NULL when nothing was generated.
+        guard let audio = generated else { continue }
+
+        // Not every model family is sure to call the callback (Kitten didn't
+        // before sherpa-onnx 2.0.4), but the finished audio is always returned.
+        if isCurrent(), callbackContext.delivered == deliveredBefore,
+           audio.pointee.n > 0, let samples = audio.pointee.samples {
+          callbackContext.deliver(samples, count: Int(audio.pointee.n))
         }
+
+        // The C API allocates and returns all of the audio even when a progress
+        // callback is supplied — not freeing it leaks every generated sample.
+        SherpaOnnxDestroyOfflineTtsGeneratedAudio(audio)
       }
 
+      Unmanaged<TTSCallbackContext>.fromOpaque(contextPtr).release()
       self.endUsingEngine()
 
       // Suppress callbacks for an utterance that stop()/destroy() superseded.
       guard self.currentGeneration() == myGeneration else { return }
 
-      // Not every model family is sure to call the callback (Kitten didn't before
-      // sherpa-onnx 2.0.4), but the finished utterance is always returned.
-      if ctx.delivered == 0, let audio = generated, audio.pointee.n > 0,
-         let samples = audio.pointee.samples {
-        ctx.deliver(samples, count: Int(audio.pointee.n))
-      }
-
       // sherpa-onnx returns empty audio rather than an error when its frontend
       // can't turn the text into tokens; without this check speak() would
       // "succeed" in silence.
-      guard ctx.delivered > 0 else {
+      guard callbackContext.delivered > 0 else {
         throw RuntimeError.error(withMessage: Self.noAudioMessage)
       }
 

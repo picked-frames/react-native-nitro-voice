@@ -36,7 +36,8 @@ export interface TTSModelFiles {
   /**
    * Rules that write numbers, dates and the like out as words (`.fst` files),
    * as a comma-separated list applied from left to right. Without them, digits
-   * are skipped like any word the lexicon doesn't have.
+   * are skipped like any word the lexicon doesn't have, except for English
+   * lexicons: `speak()` writes numbers out in English for those itself.
    *
    * Set this for bundles that come with such files: which ones to load depends
    * on the language being spoken, so only a file called `rule.fst` is used on
@@ -75,7 +76,8 @@ export interface TTS extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> {
   initialize(config: TTSConfig): Promise<void>
 
   /**
-   * Generate speech from text.
+   * Generate speech from text, given as one or more passages that are generated
+   * in order and played without a gap.
    *
    * - `onAudioChunk` — PCM Float32, delivered as it is generated.
    * - `onGenerated` — every sample has been produced. If the library is
@@ -89,7 +91,7 @@ export interface TTS extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> {
    * or text made entirely of words the lexicon doesn't contain.
    */
   speak(
-    text: string,
+    passages: string[],
     onAudioChunk: (samples: ArrayBuffer, sampleRate: number) => void,
     onGenerated: () => void,
     onDone: () => void

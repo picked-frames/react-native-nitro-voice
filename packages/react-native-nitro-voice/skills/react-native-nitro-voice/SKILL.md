@@ -53,8 +53,9 @@ memory, and no JavaScript error is raised.
 - Ask which phones the app has to support. If the answer includes 4 GB phones,
   start with Whisper tiny or a streaming Zipformer, and KittenTTS or Piper. Offer
   Parakeet or Kokoro only where `DeviceInfo.getTotalMemory()` shows there is room.
-- Speak long text one sentence at a time. A voice's memory grows with the length
-  of the sentence and isn't given back until `destroy()`.
+- Long text can go into one `speak()`, which generates it sentence by sentence.
+  Keep the sentences short: a voice's memory grows with the length of the longest
+  one and isn't given back until `destroy()`.
 
 ## Get the models onto the device
 
@@ -142,7 +143,8 @@ useEffect(() => {
 |---|---|
 | `speak()` rejects and says no audio was produced | The lexicon is missing, or has none of the words |
 | Names or rare words are missing from the speech | They aren't in the lexicon. Add lines for them |
-| Numbers are skipped | Set `files.ruleFsts` if the bundle has `.fst` files. Otherwise write numbers as words before calling `speak()` |
+| Numbers are skipped | English lexicons get them written out by `speak()`, but only when every lexicon's filename says English (`lexicon-en-us.txt`). Otherwise call `spellOutNumbers(text)` first, or set `files.ruleFsts` if the bundle has `.fst` files for its language |
+| Kokoro skips everyday words such as "minutes" or "that's" | Its lexicons leave out words its own front end derives. Load a second lexicon with them: `examples/showcase/scripts/kokoro-extra-lexicon.py` in the repo writes one |
 | The audio plays twice | The library already plays it. Don't play `onAudioChunk` as well, or set `playback: false` |
 | The assistant answers itself | The microphone was open during the reply. See "Take turns" |
 | `create()` rejects and lists files | The error says what is in the folder and what it couldn't match. Check for a nested folder after unzipping |
